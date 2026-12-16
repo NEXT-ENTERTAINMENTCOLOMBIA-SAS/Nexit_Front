@@ -45,3 +45,19 @@ export async function confirmarContrasenaEnBackend(): Promise<boolean> {
   }
   return false;
 }
+
+interface ClienteAuth {
+  auth: { updateUser: (attrs: { password?: string; data?: object }) => Promise<{ error: { code?: string; message: string } | null }> };
+}
+
+/**
+ * Crea (o cambia) la contraseña y deja la marca `password_set`. Si Supabase dice `same_password`,
+ * la cuenta ya tenía exactamente esa contraseña (cuenta antigua sin la marca): se da por buena y solo
+ * se pone la marca, en vez de dejar a la persona atascada pidiéndole una distinta.
+ */
+export async function guardarContrasena(supabase: ClienteAuth, password: string) {
+  const { error } = await supabase.auth.updateUser({ password, data: PASSWORD_SET_METADATA });
+  if (error?.code !== "same_password") return error;
+  const { error: errorMarca } = await supabase.auth.updateUser({ data: PASSWORD_SET_METADATA });
+  return errorMarca;
+}

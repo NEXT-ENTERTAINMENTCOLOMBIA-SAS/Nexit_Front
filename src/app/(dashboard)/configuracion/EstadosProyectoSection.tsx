@@ -201,7 +201,7 @@ export function EstadosProyectoSection() {
         onConfirm={confirmDelete}
         onClose={() => setAEliminar(null)}
       >
-        Si algún proyecto está en este estado ahora mismo, el backend va a rechazar el borrado.
+        Si algún proyecto está en este estado ahora mismo, no se podrá eliminar hasta moverlo a otro.
       </ConfirmDialog>
     </div>
   );

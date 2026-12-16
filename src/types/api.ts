@@ -31,6 +31,8 @@ export interface ClienteEmail {
 
 export interface ClienteInput {
   nombre: string;
+  /** Versión del registro al abrirlo (control de ediciones simultáneas, ver lib/concurrency.ts). */
+  version?: number;
   sector?: string | null;
   paisId?: string | null;
   regionId?: string | null;
@@ -106,6 +108,8 @@ export interface ProveedorEmail {
 
 export interface ProveedorInput {
   nombre: string;
+  /** Versión del registro al abrirlo (control de ediciones simultáneas, ver lib/concurrency.ts). */
+  version?: number;
   paisId: string;
   regionId?: string | null;
   ciudadId?: string | null;
@@ -184,6 +188,8 @@ export interface ProyectoEquipoMiembro {
 
 export interface ProyectoInput {
   nombre: string;
+  /** Versión del registro al abrirlo (control de ediciones simultáneas, ver lib/concurrency.ts). */
+  version?: number;
   clienteId?: string | null;
   contactoProyecto?: string | null;
   tipoProyecto?: string | null;

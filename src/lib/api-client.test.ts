@@ -123,3 +123,28 @@ describe("apiClient -- adjunta el token de sesión cuando existe", () => {
     expect(capturedHeaders?.get("Authorization")).toBe("Bearer token-de-prueba");
   });
 });
+
+describe("apiClient -- respuestas sin mensaje (por ejemplo el 403 vacío de las políticas de ASP.NET)", () => {
+  function mockFetchSinCuerpo(status: number) {
+    global.fetch = vi.fn().mockResolvedValue({
+      status,
+      ok: false,
+      json: async () => {
+        throw new SyntaxError("Unexpected end of JSON input");
+      },
+    }) as unknown as typeof fetch;
+  }
+
+  it.each([
+    [401, "Tu sesión venció"],
+    [403, "No tienes permiso"],
+    [404, "No se encontró"],
+    [429, "Demasiadas solicitudes"],
+  ])("%i explica qué pasó en vez del mensaje genérico", async (status, texto) => {
+    mockFetchSinCuerpo(status);
+    await expect(apiClient.delete("/api/adjuntos/1")).rejects.toMatchObject({
+      statusCode: status,
+      message: expect.stringContaining(texto),
+    });
+  });
+});

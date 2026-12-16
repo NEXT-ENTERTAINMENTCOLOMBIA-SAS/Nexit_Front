@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { LogOut, Menu } from "lucide-react";
 import { MOBILE_NAV_MORE, MOBILE_NAV_PRIMARY } from "@/lib/nav-items";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { useAuthStore } from "@/store/auth-store";
+import { useRolLabels } from "@/store/config-store";
 import styles from "@/styles/shell.module.css";
 
 /**
@@ -28,6 +29,7 @@ export function MobileNav() {
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const rolLabels = useRolLabels();
   const logout = useAuthStore((s) => s.logout);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -93,6 +95,10 @@ export function MobileNav() {
             role="dialog"
             aria-modal="true"
             aria-label="Más"
+            // Cerrado sigue en el DOM para la animación: sin esto el lector de pantalla y el Tab
+            // llegaban a un menú invisible.
+            aria-hidden={!moreOpen}
+            inert={!moreOpen}
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 transition-opacity"
             style={{ opacity: moreOpen ? 1 : 0, pointerEvents: moreOpen ? "all" : "none" }}
             onClick={() => setMoreOpen(false)}
@@ -128,7 +134,7 @@ export function MobileNav() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[14px] font-medium text-text">{user.displayName}</div>
-                        <div className="truncate text-[12px] text-text-3">{user.rol}</div>
+                        <div className="truncate text-[12px] text-text-3">{rolLabels[user.rol] ?? user.rol}</div>
                       </div>
                       <button
                         type="button"

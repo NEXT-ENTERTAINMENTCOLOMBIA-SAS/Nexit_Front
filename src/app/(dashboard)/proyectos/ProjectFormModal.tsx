@@ -10,7 +10,7 @@ import { Field, Input, Row, Textarea } from "@/components/ui/form";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { montoANumero, numeroAMonto } from "@/lib/money";
 import { parseCSVFirstRow } from "@/lib/csv";
-import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/lib/use-form-draft";
+import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/hooks/use-form-draft";
 import { useAuthStore } from "@/store/auth-store";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useClientesStore } from "@/store/clientes-store";
@@ -79,7 +79,7 @@ export function ProjectFormModal({
   onClose,
   onSave,
   onDelete,
-  editing,
+  editing: editingProp,
   providers,
   pendingAdjuntos,
   onPendingAdjuntosChange,
@@ -96,6 +96,11 @@ export function ProjectFormModal({
   pendingAdjuntos: PendingAttachment[];
   onPendingAdjuntosChange: (next: PendingAttachment[]) => void;
 }) {
+  // Mientras el panel se cierra (la animación dura un momento) se sigue mostrando el registro que se
+  // estaba editando: antes, al guardar, el título y los botones cambiaban a "nuevo" durante el cierre.
+  const [ultimoEditing, setUltimoEditing] = useState<Proyecto | null>(editingProp);
+  if (open && ultimoEditing !== editingProp) setUltimoEditing(editingProp);
+  const editing = open ? editingProp : ultimoEditing;
   const tipoOpts = useOpciones("tipo-proyecto");
   const prioridadOpts = useOpciones("prioridad");
   const sedeOpts = useOpciones("sede-next");
@@ -134,7 +139,7 @@ export function ProjectFormModal({
   // cambio, son texto libre (nombre + cargo en el proyecto).
   useEffect(() => {
     if (!open || !editing?.gerenteId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- limpia el fallback al cerrar o cuando el proyecto no tiene PM guardado
+       
       setLiderFallback(null);
       return;
     }
@@ -200,7 +205,7 @@ export function ProjectFormModal({
       (JSON.stringify(draft.form) !== JSON.stringify(base) ||
         JSON.stringify([...draft.proveedorIds].sort()) !== JSON.stringify([...baseProveedorIds].sort()))
     ) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restaurando un borrador guardado, no una sincronización derivable sin efecto
+       
       setForm(draft.form);
       setSelectedIds(new Set(draft.proveedorIds));
       pushToast("Recuperamos un borrador sin guardar de este formulario.", "info");
@@ -238,6 +243,13 @@ export function ProjectFormModal({
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+    // Al corregir un campo se quita su aviso de error (antes seguía en rojo hasta volver a guardar).
+    setErrors((e) => {
+      if (!(key in e)) return e;
+      const { [key as string]: _quitado, ...resto } = e;
+      void _quitado;
+      return resto;
+    });
   }
 
   function toggleProvider(id: string) {
@@ -344,7 +356,8 @@ export function ProjectFormModal({
       // sin permiso; si mandáramos `undefined` (se cae del JSON) el backend lo lee como
       // `null`, y eso SE considera un cambio en cuanto el proyecto ya tenía gerente asignado.
       gerenteId: puedeAsignarGerente ? form.gerenteId || null : (editing?.gerenteId ?? null),
-      equipo: form.equipo.filter((m) => m.nombre.trim()),
+      // Quien quedó escrito sin pulsar "Agregar" también se guarda (antes se perdía sin aviso).
+      equipo: [...form.equipo, ...(nuevoMiembro.nombre.trim() ? [{ nombre: nuevoMiembro.nombre.trim(), rol: nuevoMiembro.rol.trim() }] : [])].filter((m) => m.nombre.trim()),
       proveedorIds: [...selectedIds],
     };
     clearFormDraft(draftKey);

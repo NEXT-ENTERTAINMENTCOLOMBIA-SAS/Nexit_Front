@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { File as FileIconDefault, Link2 } from "lucide-react";
-import { AVATAR_COLORS, FILE_TYPE_ICONS } from "./constants";
+import { FILE_TYPE_ICONS } from "./constants";
 
 /**
  * Iniciales de una PERSONA, a partir de sus dos campos (Alicia 2026-09-08): la primera letra de su
@@ -32,9 +32,6 @@ export function initials(nombre: string): string {
     .join("");
 }
 
-export function avatarColor(idx: number) {
-  return AVATAR_COLORS[idx % AVATAR_COLORS.length];
-}
 
 export function fileIcon(name: string, type: "file" | "link"): LucideIcon {
   if (type === "link") return Link2;
@@ -67,13 +64,7 @@ export function fmtDateShort(dateStr?: string): string {
   });
 }
 
-export function fmtDay(date: Date): string {
-  return date.toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
-}
 
-export function fmtMonthYear(date: Date): string {
-  return date.toLocaleDateString("es-CO", { month: "long", year: "numeric" });
-}
 
 /**
  * "hace 3 días" -- para listas donde lo que importa es cuánto lleva algo esperando, no la fecha

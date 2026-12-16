@@ -87,8 +87,14 @@ export function ClienteDetail({
     if (!cliente) return;
     const telefonos = cliente.telefonos.map((t) => t.telefono).join(", ");
     const emails = cliente.emails.map((e) => e.email).join(", ");
-    const txt = `${cliente.nombre}\n${cliente.contacto ?? ""}\n${telefonos}\n${emails}`;
-    navigator.clipboard?.writeText(txt).then(() => pushToast("Contacto copiado", "info"));
+    // Sin líneas vacías cuando falta algún dato, y con aviso si el navegador no deja copiar (antes
+    // fallaba en silencio y la persona creía que lo tenía copiado).
+    const txt = [cliente.nombre, cliente.contacto, telefonos, emails].filter((x) => x && x.trim()).join("\n");
+    if (!navigator.clipboard) return pushToast("Este navegador no deja copiar automáticamente", "danger");
+    navigator.clipboard.writeText(txt).then(
+      () => pushToast("Contacto copiado", "info"),
+      () => pushToast("No se pudo copiar. Revisa los permisos del navegador.", "danger"),
+    );
   }
 
   const proyectosDelCliente = proyectos.filter((p) => p.clienteId === cliente.id);

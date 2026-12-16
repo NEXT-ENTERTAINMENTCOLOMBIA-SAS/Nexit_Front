@@ -263,7 +263,7 @@ export function UbicacionesSection() {
         onConfirm={confirmDeletePais}
         onClose={() => setPaisAEliminar(null)}
       >
-        Si tiene regiones o ciudades, o clientes/proveedores lo están usando, el backend va a rechazar el borrado.
+        Si tiene regiones o ciudades, o algún cliente o proveedor lo usa, no se podrá eliminar.
       </ConfirmDialog>
     </div>
   );

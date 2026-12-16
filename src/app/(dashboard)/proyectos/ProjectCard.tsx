@@ -59,9 +59,12 @@ export function ProjectCard({ project, onOpen, onEdit }: { project: Proyecto; on
         <Badge bg={st.bg} color={st.c}>
           {estadoNombre}
         </Badge>
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-text-3">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-text-3">
           <Truck size={13} strokeWidth={1.8} className="flex-shrink-0" />
-          {project.proveedorIds.length} proveedor{project.proveedorIds.length === 1 ? "" : "es"}
+          {/* Con poco ancho se corta con "…" (antes quedaba "0 proveedore", sin indicar que faltaba texto). */}
+          <span className="truncate">
+            {project.proveedorIds.length} proveedor{project.proveedorIds.length === 1 ? "" : "es"}
+          </span>
         </span>
         <button
           type="button"

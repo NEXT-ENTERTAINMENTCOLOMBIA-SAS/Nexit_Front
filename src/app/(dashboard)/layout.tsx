@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useConfigStore } from "@/store/config-store";
+import { useConfigStore, useRolLabels } from "@/store/config-store";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, LogOut, Moon, Network, Plus, Search, Sun } from "lucide-react";
 import { CommandPalette } from "@/components/ui/CommandPalette";
-import { useTheme } from "@/lib/use-theme";
+import { useTheme } from "@/hooks/use-theme";
 import { presenciaApi } from "@/services/api/presencia-service";
 import { useAuthStore } from "@/store/auth-store";
 import { usePageToolbarStore, type SearchSuggestion } from "@/store/page-toolbar-store";
@@ -27,6 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const estadoPerfil = useAuthStore((s) => s.estadoPerfil);
   const logout = useAuthStore((s) => s.logout);
   const toolbar = usePageToolbarStore((s) => s.config);
+  const rolLabels = useRolLabels();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [railExpanded, setRailExpanded] = useState(false);
@@ -63,7 +64,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (estadoPerfil !== "inactivo") return;
     void (async () => {
       await logout();
-      router.replace("/login");
+      // Con el motivo, para que /login explique por qué la sacaron (antes volvía al login sin decir nada).
+      router.replace("/login?motivo=cuenta-inactiva");
     })();
   }, [estadoPerfil, logout, router]);
 
@@ -105,8 +107,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (user && estadoPerfil === "completo") void useConfigStore.getState().fetchConfig();
   }, [user, estadoPerfil]);
 
+  // El buscador vive en el layout (no se desmonta al cambiar de sección), pero el filtro lo aplica
+  // cada página. Sin esto, al pasar de Clientes a Proyectos el campo seguía mostrando el texto
+  // buscado mientras la nueva página mostraba todo sin filtrar.
+  // Se ajusta durante el render (patrón recomendado por React en vez de un efecto).
+  const [rutaBuscador, setRutaBuscador] = useState(pathname);
+  if (rutaBuscador !== pathname) {
+    setRutaBuscador(pathname);
+    setGlobalSearch("");
+    setSuggestOpen(false);
+  }
+
   useEffect(() => {
-    if (!menuOpen) return;
+    function onPageSearch(event: Event) {
+      setGlobalSearch((event as CustomEvent<string>).detail ?? "");
+    }
+    window.addEventListener("nexit:search-value", onPageSearch);
+    return () => window.removeEventListener("nexit:search-value", onPageSearch);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen && !suggestOpen) return;
     function onClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSuggestOpen(false);
@@ -125,7 +146,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       document.removeEventListener("mousedown", onClick);
       window.removeEventListener("keydown", onKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, suggestOpen]);
 
   // Buscador inteligente (2026-09-18): este useMemo tiene que quedar ANTES del "return null" de
   // abajo -- React exige llamar los mismos Hooks, en el mismo orden, en cada render (Rules of
@@ -241,7 +262,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-medium text-[#f4f3ef]">{user.displayName}</div>
-                <div className="truncate text-[11px] text-white/45">{user.rol}</div>
+                <div className="truncate text-[11px] text-white/45">{rolLabels[user.rol] ?? user.rol}</div>
               </div>
               <button
                 type="button"
@@ -313,6 +334,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {tema === "dark" ? <Sun size={15} strokeWidth={1.8} /> : <Moon size={15} strokeWidth={1.8} />}
           </button>
           <NotificationsBell />
+          {/* En el celular no se veía ningún botón para crear ("Nuevo cliente", etc. solo estaban en la
+              barra de escritorio): no había forma de registrar nada desde el teléfono. */}
+          {toolbar?.addLabel && toolbar.onAdd && (
+            <button
+              type="button"
+              onClick={toolbar.onAdd}
+              aria-label={toolbar.addLabel}
+              title={toolbar.addLabel}
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-ink text-green"
+            >
+              <Plus size={16} strokeWidth={2.2} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -325,8 +359,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               type="search"
               value={globalSearch}
               onChange={(event) => handleGlobalSearch(event.target.value)}
-              onFocus={() => setSuggestOpen(globalSearch.trim().length > 0)}
-              placeholder={toolbar?.searchPlaceholder ?? "Buscar cliente, contacto o ciudad…"}
+              onFocus={() => {
+                // Pantallas sin lista que filtrar (Project Managers, Configuración): antes el campo decía
+                // "Buscar cliente…" y no hacía nada. Ahí abre el buscador global (Ctrl+K).
+                if (!toolbar) {
+                  setPaletteOpen(true);
+                  return;
+                }
+                setSuggestOpen(globalSearch.trim().length > 0);
+              }}
+              readOnly={!toolbar}
+              placeholder={toolbar?.searchPlaceholder ?? "Buscar en todo Nexit (Ctrl+K)…"}
               role="combobox"
               aria-expanded={suggestOpen && suggestions.length > 0}
               aria-autocomplete="list"

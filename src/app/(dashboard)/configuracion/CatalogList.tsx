@@ -252,7 +252,7 @@ export function CatalogList({
         onConfirm={confirmDelete}
         onClose={() => setToDelete(null)}
       >
-        Si ya hay clientes/proveedores/proyectos usando esto, el backend va a rechazar el borrado.
+        Si algún cliente, proveedor o proyecto lo está usando, no se podrá eliminar hasta que deje de usarlo.
       </ConfirmDialog>
     </div>
   );

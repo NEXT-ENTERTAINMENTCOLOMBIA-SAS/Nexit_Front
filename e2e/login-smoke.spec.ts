@@ -38,3 +38,16 @@ test("las cabeceras de seguridad (next.config.ts) están presentes", async ({ re
   expect(headers["strict-transport-security"]).toBeTruthy();
   expect(headers["x-powered-by"]).toBeUndefined();
 });
+
+test("a quien sacan por cuenta desactivada se le explica por qué", async ({ page }) => {
+  await page.goto("/login?motivo=cuenta-inactiva");
+  await expect(page.getByRole("alert").filter({ hasText: "Tu cuenta está desactivada" })).toBeVisible();
+});
+
+test("un correo fuera del dominio de la empresa se rechaza sin enviar nada", async ({ page }) => {
+  await page.goto("/login");
+  const correo = page.locator('input[type="email"]').first();
+  await correo.fill("alguien@gmail.com");
+  await correo.press("Enter");
+  await expect(page.getByText(/agencianextmkt\.com/)).toBeVisible();
+});

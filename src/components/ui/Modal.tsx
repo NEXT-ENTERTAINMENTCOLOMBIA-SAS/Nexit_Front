@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
+import { useCerrarConEscape } from "@/hooks/use-escape-stack";
 
 export function Modal({
   open,
@@ -15,6 +15,7 @@ export function Modal({
   children,
   footer,
   maxWidth = 560,
+  elevated = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,29 +27,33 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   maxWidth?: number;
+  /** Por encima de otro modal o panel abierto (avisos que aparecen sobre un formulario). */
+  elevated?: boolean;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  // Escape cierra solo el modal o panel de más arriba (ver hooks/use-escape-stack.ts).
+  useCerrarConEscape(open, onClose);
 
-  // Mismo lock compartido que usan los Drawer (ver src/lib/use-body-scroll-lock.ts)
+  // Mismo lock compartido que usan los Drawer (ver src/hooks/use-body-scroll-lock.ts)
   // -- sin esto la página de atrás se podía seguir desplazando con el modal abierto.
   useBodyScrollLock(open);
+  const tituloId = useId();
 
   if (typeof document === "undefined") return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 transition-opacity"
+      className={`fixed inset-0 ${elevated ? "z-[70]" : "z-50"} flex items-center justify-center bg-black/40 p-4 transition-opacity`}
       style={{ opacity: open ? 1 : 0, pointerEvents: open ? "all" : "none" }}
+      // Cerrado sigue en el DOM (para la transición): sin esto los lectores de pantalla y el Tab llegaban a
+      // diálogos invisibles ("¿Eliminar esta nota?", etc.).
+      aria-hidden={!open}
+      inert={!open}
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tituloId}
         className="max-h-[90vh] w-full overflow-y-auto rounded-[var(--radius-lg)] border border-border bg-surface transition-transform"
         style={{ maxWidth, transform: open ? "translateY(0)" : "translateY(8px)" }}
         onClick={(e) => e.stopPropagation()}
@@ -61,7 +66,7 @@ export function Modal({
             {eyebrow && (
               <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{eyebrow}</div>
             )}
-            <h2 className="text-base font-semibold leading-tight tracking-[-0.01em]">{title}</h2>
+            <h2 id={tituloId} className="text-base font-semibold leading-tight tracking-[-0.01em]">{title}</h2>
             {description && <p className="mt-1 text-[12.5px] leading-[1.45] text-text-2">{description}</p>}
           </div>
           <button

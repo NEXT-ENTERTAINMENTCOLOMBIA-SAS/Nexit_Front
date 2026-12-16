@@ -11,8 +11,9 @@ import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api-client";
 import { getLastSection } from "@/lib/last-section";
 import { supabase } from "@/lib/supabase-client";
+import { traducirErrorAuth } from "@/lib/auth-errors";
 import { validatePassword } from "@/lib/password-policy";
-import { PASSWORD_SET_METADATA, confirmarContrasenaEnBackend, tieneContrasenaMarcada } from "@/lib/password-status";
+import { confirmarContrasenaEnBackend, tieneContrasenaMarcada, guardarContrasena } from "@/lib/password-status";
 import { invitacionesApi } from "@/services/api/invitaciones-service";
 import { useAuthStore } from "@/store/auth-store";
 import { useUiStore } from "@/store/ui-store";
@@ -67,7 +68,21 @@ export default function RegistroPage() {
   useEffect(() => {
     if (!hydrated) return;
     if (!user) router.replace("/login");
-    else if (estadoPerfil === "completo") router.replace(getLastSection());
+    else if (estadoPerfil === "completo") {
+      // Ya tiene perfil, pero puede que todavía no su contraseña: quien recargaba esta página entre el
+      // paso del perfil y el de la contraseña entraba al sistema sin haberla creado nunca. Solo se le deja
+      // pasar si la cuenta ya tiene la marca de contraseña (ver password-status.ts); si no, se le muestra
+      // directamente el paso de la contraseña.
+      let vigente = true;
+      void supabase.auth.getUser().then(({ data }) => {
+        if (!vigente) return;
+        if (tieneContrasenaMarcada(data.user)) router.replace(getLastSection());
+        else setPaso("contrasena");
+      });
+      return () => {
+        vigente = false;
+      };
+    }
   }, [hydrated, user, estadoPerfil, router]);
 
   const cargarInvitacion = useCallback(async () => {
@@ -95,7 +110,7 @@ export default function RegistroPage() {
   /** Paso 1: crea el perfil (nombre/apellido). Todavía no entra a ningún lado -- pasa al paso de
    * la contraseña, que es lo que de verdad la deja usar el sistema. */
   async function aceptar() {
-    if (!invitacion) return;
+    if (!invitacion || enviando) return;
     if (!nombre.trim() || !apellido.trim()) {
       setErrorFormulario("Escribe tu nombre y tu apellido para crear tu perfil.");
       return;
@@ -155,6 +170,7 @@ export default function RegistroPage() {
   /** Paso 2: crea la contraseña de verdad (hasta acá, la sesión era la temporal del enlace del
    * correo) y solo entonces entra al sistema. */
   async function crearContrasenaYEntrar() {
+    if (enviando) return;
     const validationError = validatePassword(password, confirmPassword);
     if (validationError) {
       setErrorFormulario(validationError);
@@ -163,9 +179,9 @@ export default function RegistroPage() {
     setEnviando(true);
     setErrorFormulario(null);
     try {
-      const { error: err } = await supabase.auth.updateUser({ password, data: PASSWORD_SET_METADATA });
+      const err = await guardarContrasena(supabase, password);
       if (err) {
-        setErrorFormulario(err.message);
+        setErrorFormulario(traducirErrorAuth(err));
         return;
       }
       await entrarAlSistema();
@@ -199,26 +215,26 @@ export default function RegistroPage() {
 
   return (
     <AuthShell>
-      {estado === "cargando" && (
+      {paso === "perfil" && estado === "cargando" && (
         <div className="py-8 text-[13px] text-text-3">
           <Spinner label="Buscando tu invitación…" />
         </div>
       )}
 
-      {estado === "error" && (
+      {paso === "perfil" && estado === "error" && (
         <>
           <div className="mb-1.5 text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">Algo falló</div>
           <div className="mb-6 text-[15px] text-text-3">{mensajeError}</div>
           <Button variant="primary" className="w-full justify-center h-[50px] !text-[15px]" onClick={cargarInvitacion}>
             Reintentar
           </Button>
-          <a className="mt-3.5 block cursor-pointer text-center text-xs text-text-3 hover:underline" onClick={salir}>
+          <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-text-3 hover:underline" onClick={salir}>
             Cerrar sesión
-          </a>
+          </button>
         </>
       )}
 
-      {estado === "sin-invitacion" && (
+      {paso === "perfil" && estado === "sin-invitacion" && (
         <>
           <div className="mb-1.5 text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">Tu cuenta aún no tiene acceso</div>
           <div className="mb-6 text-[15px] leading-[1.55] text-text-3">
@@ -298,16 +314,16 @@ export default function RegistroPage() {
             )}
           </Button>
 
-          <a
-            className="mt-3.5 block cursor-pointer text-center text-xs text-text-3 hover:underline"
+          <button type="button"
+            className="mt-3.5 block w-full cursor-pointer text-center text-xs text-text-3 hover:underline"
             onClick={() => !enviando && rechazar()}
           >
             Rechazar la invitación
-          </a>
+          </button>
         </>
       )}
 
-      {estado === "invitacion" && invitacion && paso === "contrasena" && (
+      {paso === "contrasena" && (
         <>
           <div className="mb-1.5 text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">Crea tu contraseña</div>
           <div className="mb-6 text-[15px] text-text-3">

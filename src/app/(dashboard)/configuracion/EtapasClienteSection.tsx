@@ -183,7 +183,7 @@ export function EtapasClienteSection() {
         onConfirm={confirmDelete}
         onClose={() => setAEliminar(null)}
       >
-        Si algún cliente está en esta etapa ahora mismo, el backend va a rechazar el borrado.
+        Si algún cliente está en esta etapa ahora mismo, no se podrá eliminar hasta moverlo a otra.
       </ConfirmDialog>
     </div>
   );

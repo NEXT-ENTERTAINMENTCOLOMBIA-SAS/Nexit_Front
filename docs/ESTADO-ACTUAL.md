@@ -1,9 +1,104 @@
 # Estado actual y por dónde retomar -- Nexit Front
 
-> Ultima actualizacion: 2026-10-23, sesion de revision con Claude (estructura, bugs de
+> Ultima actualizacion: 2026-12-15 (auditoria); antes 2026-10-23, sesion de revision con Claude (estructura, bugs de
 > autenticacion, bugs silenciosos). Este archivo es el "donde quedamos": cuando se cumpla un
 > pendiente, se borra de aqui. Para como encaja el front con el resto del sistema, ver
 > `CONTEXTO-PROYECTO.md`.
+
+## Auditoria 2026-12-15 (sesion con Claude, recorrido en el navegador con cada rol)
+
+Sin commit todavia. Verificado: `tsc` limpio, `eslint` limpio, Vitest 91/91, `next build` OK.
+
+- Ediciones simultaneas: clientes, proveedores y proyectos mandan `version` al guardar; si otra persona
+  guardo antes, el back responde 409 `codigo: "conflicto_edicion"` y sale `ConflictoEdicionDialog`
+  (Ver los cambios / Guardar mis cambios / Seguir editando). En el tablero se recarga y avisa.
+  Ver `src/lib/concurrency.ts`.
+- Cliente con proyectos: no se puede eliminar (regla del back); el aviso ofrece "Marcar como Inactivo".
+- Login/registro: errores de Supabase traducidos (`src/lib/auth-errors.ts`), sin doble envio con Enter,
+  enlaces como botones (teclado), codigo pegado con espacios, "Volver" en recuperar contrasena, aviso al
+  sacar a una cuenta desactivada (`/login?motivo=cuenta-inactiva`).
+- `/registro`: recargar entre el perfil y la contrasena ya no deja entrar sin contrasena (muestra ese paso
+  si la cuenta no tiene la marca `password_set`).
+- Buscador superior sincronizado con el filtro de cada pantalla (evento `nexit:search-value`); en pantallas
+  sin lista abre el buscador global.
+- "Con proyecto activo" ya no cuenta proyectos cerrados (`ESTADOS_PROYECTO_TERMINALES` en constants.ts).
+- Rol con su nombre visible (no `super_admin`) en el riel y en el menu movil; tu propia cuenta sale
+  "Conectado ahora" en Usuarios; Usuarios sin barra de Excel para no admins; "Mis proyectos" sin filas en 0.
+- Modales/paneles cerrados ocultos a lectores de pantalla (`inert`), Escape cierra solo el modal de arriba,
+  avisos (toasts) por encima del pie de los formularios y anunciados (`aria-live`).
+- El proxy manda a /clientes por defecto (antes /proveedores).
+
+Segunda pasada (mismo dia), boton por boton con super admin, admin, director, miembro e inactivo:
+- Tablas: nombres muy largos se cortan con "…" (antes empujaban las demas columnas fuera de la pantalla).
+- "Copiar" contacto: avisa si el navegador no deja copiar y no deja lineas vacias.
+- Archivos y links: el boton de borrar uno ya guardado solo sale a admin/super admin (el back responde 403 al
+  resto). `api-client.ts` explica 401/403/404/429 sin mensaje en vez de "Ocurrio un error inesperado".
+- Formularios: el error de un campo se quita al corregirlo; al cerrarse tras guardar ya no cambian a "nuevo".
+- Escape cierra paneles y formularios (pila compartida con los modales, `src/hooks/use-escape-stack.ts`); un
+  desplegable abierto o el buscador Ctrl+K se cierran primero sin cerrar el panel de abajo.
+- Detalle de proyecto sin fecha: ya no sale una etiqueta vacia "—". Tarjeta: "0 proveed…" con puntos suspensivos.
+- Configuracion: los avisos de borrar ya no dicen "el backend va a rechazar".
+- Login: el aviso de cuenta desactivada sale en cualquier paso (antes no se veia si abria en "Bienvenido de nuevo").
+- Celular: boton "+" en la cabecera para crear (antes no habia como registrar nada desde el telefono).
+
+Pipeline de CI (2026-12-15, noche): fallaba en todas las corridas desde octubre en `npm audit` (Next.js y otras
+dependencias con vulnerabilidades altas y criticas). Arreglado:
+- Next.js 16.3.1 -> 16.5.2 (y `eslint-config-next`), mas `npm audit fix`: 0 vulnerabilidades.
+- `playwright.config.ts` tenia fija la ruta `/opt/pw-browsers/chromium`, que no existe en GitHub: ahora solo se
+  usa si se define `PLAYWRIGHT_CHROMIUM_PATH`.
+- `ci.yml`: valores de respaldo para las variables de Supabase (las PR de Dependabot no reciben secretos) y
+  `actions/setup-node@v6`.
+- Pruebas nuevas: mensajes de error sin cuerpo (401/403/404/429), pila de Escape, aviso de cuenta desactivada y
+  correo de otro dominio en el login. Total: Vitest 99/99, Playwright 15/15, lint, tsc y build OK en local.
+- Ojo: el back limita a 100 solicitudes por minuto por usuario. Recargar paginas completas muy seguido (F5 en
+  cada seccion) puede dar 429; navegando normal dentro de la app no pasa.
+
+Pruebas de toda la app, boton por boton (2026-12-15, madrugada): 73 pruebas end-to-end que corren en el pipeline.
+- Como funcionan: `e2e/support/fake-supabase.cjs` es un Supabase falso (puerto 54321; clave `Qa-Clave-2026!`,
+  codigo `123456`, cuentas `qa.<rol>@agencianextmkt.com`) y `e2e/support/fake-api.ts` simula el backend dentro del
+  navegador con datos nuevos en cada prueba. Una prueba falla si la app llama una ruta que el simulador no conoce o
+  si hay un error de JavaScript. No tocan el back real ni crean cuentas reales.
+- Correr en local: `npm run e2e:build` y despues `npm run test:e2e`. Ese build apunta al Supabase falso: al
+  terminar, `npm run build` para volver al normal.
+- Cubren: login (contrasena, codigo, recuperar, invitado nuevo, cuenta desactivada, cerrar sesion), clientes,
+  proveedores, proyectos (vistas, filtros, tablero arrastrando, conflictos de edicion), usuarios, invitaciones,
+  solicitudes de eliminacion (miembro -> director -> admin), Project Managers, Configuracion, permisos por rol,
+  celular, modo oscuro, Ctrl+K y notificaciones.
+- Bugs que encontraron y quedaron arreglados:
+  - Quien ya tenia contrasena no podia entrar con codigo ("¿Prefieres iniciar con codigo?" no hacia nada).
+  - El director no tenia donde aprobar o rechazar la eliminacion de un proyecto a su cargo: la solicitud quedaba
+    para siempre en "Espera al gerente". Ahora sale arriba en Mis proyectos (`SolicitudesParaMi.tsx`).
+  - La notificacion de una solicitud llevaba a la lista de clientes/proyectos; ahora lleva a donde se decide.
+  - Proyectos se salia de la pantalla a lo ancho en el celular.
+  - El aviso de eliminar no se cerraba con Escape y guardaba el motivo escrito la vez anterior.
+  - Un admin veia "Editar" en el rol Super admin (el back responde 403).
+  - Etiquetas de los formularios unidas a su campo (lectores de pantalla), modales y paneles marcados como
+    dialogo, menu "Mas" del celular oculto cuando esta cerrado.
+
+Tercera pasada (2026-12-16): mas pruebas, limpieza y estructura.
+- Pruebas: Vitest 182 (antes 99) y Playwright 97, incluidas `e2e/app/pantallas.spec.ts` (celular, tablet vertical y
+  horizontal, portatil, monitor, girar el celular, zoom al 200%). Los arreglos nuevos se hicieron con la prueba primero.
+- Arreglado: "Valor anterior escrito a mano" mostraba el codigo (`${...}`) en vez del texto; telefono, correo o miembro
+  del equipo escrito sin pulsar "Agregar" se perdia al guardar; detalle de proyecto sin fechas decia "—" en vez de
+  "Sin fecha"; el dialogo de confirmar recordaba el comentario anterior y su campo no tenia etiqueta; paginacion,
+  selectores (`role="listbox"`/`option`) y estrellas ahora se anuncian a lectores de pantalla.
+- Crear contrasena con la misma que la cuenta ya tenia (cuenta antigua sin la marca) ya no se queda en "debe ser
+  distinta": se acepta y se pone la marca (`guardarContrasena` en `password-status.ts`).
+- Estructura: hooks en `src/hooks/`; `Dropdown` y `Pagination` en sus propios archivos (se siguen importando desde
+  `primitives`). Se borro codigo sin uso (`lib/id.ts`, exportar CSV, tabla GEO, paleta de avatares, permisos viejos en
+  `.claude/settings.json`, planes de diseno de septiembre).
+- Ojo: no compilar (`npm run build` / `e2e:build`) mientras corre `npm run dev` en la misma carpeta: comparten `.next`
+  y el servidor de desarrollo se rompe (hay que reiniciarlo).
+
+Pendiente de esta auditoria:
+- La descripcion del rol Admin en Configuracion dice "No toca usuarios", pero el back si le deja crear y editar
+  usuarios. Es texto editable: corregirlo ahi o cambiar el permiso en el back.
+- Tablero de proyectos: mover tarjetas es solo arrastrando con mouse (no hay forma con teclado ni en pantallas
+  tactiles); en esos casos se cambia el estado desde el formulario.
+- `.env.local` apunta a `http://localhost:5031` para probar en local; la URL de produccion quedo comentada
+  en el mismo archivo. Restaurarla antes de compilar para produccion (Vercel usa sus propias variables).
+- Cuentas antiguas sin la marca `password_set` que entren a `/registro` a mano veran el paso de contrasena.
+- El back devuelve Project Managers con 0 proyectos a quien no es admin (el front ya los oculta).
 
 ## Donde quedamos
 
@@ -77,7 +172,6 @@ Arreglo (solo front, el backend no cambio):
   Antes de cambiarlo, confirmar como se crean las cuentas invitadas.
 - `supabase-proxy.ts` (`DEFAULT_AUTHENTICATED_PATH = /proveedores`) y `last-section.ts` (por defecto
   `/clientes`) no coinciden. Menor.
-- Las pruebas end-to-end (Playwright, `e2e/`) no se corrieron en esta sesion.
 - `next build` NO se pudo verificar: se colgo en el entorno virtual de la sesion y se cancelo. Correr
   `npm run build` en Windows antes de subir.
 

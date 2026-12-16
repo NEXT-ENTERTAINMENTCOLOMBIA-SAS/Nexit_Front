@@ -20,6 +20,7 @@ export function StarRatingInput({ value, onChange }: { value: number; onChange: 
           onClick={() => onChange(value === n ? 0 : n)}
           className="flex cursor-pointer items-center rounded border-none bg-transparent p-0.5"
           aria-label={`${n} de 5`}
+          aria-pressed={n === value}
           title={`${n} de 5`}
         >
           <Star size={22} strokeWidth={1.5} fill={n <= value ? "#00A85A" : "none"} stroke={n <= value ? "#00A85A" : "#9C9992"} />

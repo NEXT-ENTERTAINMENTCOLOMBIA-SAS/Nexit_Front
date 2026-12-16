@@ -22,7 +22,10 @@ export function Toaster() {
   const toasts = useUiStore((s) => s.toasts);
 
   return (
-    <div className="pointer-events-none fixed bottom-[26px] left-1/2 z-[100] flex -translate-x-1/2 flex-col items-center gap-2.5">
+    // bottom-[88px]: por encima del pie de los formularios laterales (Cancelar / Guardar) y de la barra
+    // inferior de móvil -- a 26px el aviso de "Falta completar…" tapaba justo el botón de guardar.
+    // aria-live: los lectores de pantalla anuncian cada aviso (antes eran mudos).
+    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-[88px] left-1/2 z-[100] flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col items-center gap-2.5">
       {toasts.map((toast) => {
         const Icon = ICONS[toast.variant];
         return (

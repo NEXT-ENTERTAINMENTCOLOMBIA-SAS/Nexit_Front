@@ -8,7 +8,8 @@ import { RowAction } from "./Table";
 import { solicitudesEliminacionApi } from "@/services/api/solicitudes-eliminacion-service";
 import { useAuthStore } from "@/store/auth-store";
 import { useUiStore } from "@/store/ui-store";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
+import { useCerrarConEscape } from "@/hooks/use-escape-stack";
 import type { TipoEntidadEliminable } from "@/types/api";
 
 /**
@@ -35,8 +36,19 @@ function ConfirmDeleteDialog({
 }) {
   const [motivo, setMotivo] = useState("");
   const [motivoError, setMotivoError] = useState(false);
-  // Mismo lock compartido que Drawer/Modal (ver src/lib/use-body-scroll-lock.ts).
+  // Mismo lock compartido que Drawer/Modal (ver src/hooks/use-body-scroll-lock.ts).
   useBodyScrollLock(open);
+  // Escape cierra este aviso (antes no hacía nada) sin cerrar el panel de abajo.
+  useCerrarConEscape(open, onClose);
+  // Al volver a abrirlo empieza vacío: antes conservaba el motivo y el error de la vez anterior.
+  const [estabaAbierto, setEstabaAbierto] = useState(open);
+  if (estabaAbierto !== open) {
+    setEstabaAbierto(open);
+    if (open) {
+      setMotivo("");
+      setMotivoError(false);
+    }
+  }
 
   if (typeof document === "undefined" || !open) return null;
 
@@ -54,6 +66,9 @@ function ConfirmDeleteDialog({
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-5" onClick={onClose}>
       <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={esAdmin ? `¿Eliminar a ${nombre}?` : `¿Pedir eliminar a ${nombre}?`}
         className="w-full max-w-[440px] rounded-[var(--radius-lg)] bg-surface p-6 shadow-[0_24px_70px_rgba(12,12,12,0.3)]"
         onClick={(e) => e.stopPropagation()}
       >

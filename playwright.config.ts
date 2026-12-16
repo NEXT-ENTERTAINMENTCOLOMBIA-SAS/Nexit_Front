@@ -12,6 +12,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
+  expect: { timeout: 10_000 },
   retries: 0,
   reporter: "list",
   use: {
@@ -21,13 +23,32 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], launchOptions: { executablePath: "/opt/pw-browsers/chromium" } },
+      // Ruta fija del Chromium solo si se pide (PLAYWRIGHT_CHROMIUM_PATH). Antes estaba fija en
+      // /opt/pw-browsers/chromium, que no existe en GitHub Actions ni en Windows: ahí se usa el
+      // navegador que instala `npx playwright install chromium`.
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(process.env.PLAYWRIGHT_CHROMIUM_PATH
+          ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } }
+          : {}),
+      },
     },
   ],
-  webServer: {
-    command: "npm run start -- -p 4300",
-    url: "http://localhost:4300/login",
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  // Las pruebas con sesión (e2e/app) usan un Supabase falso en :54321 y simulan el backend dentro
+  // del navegador (e2e/support/fake-api.ts). El build tiene que estar hecho con
+  // NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321: en CI ya es así; en local, `npm run e2e:build`.
+  webServer: [
+    {
+      command: "node e2e/support/fake-supabase.cjs",
+      url: "http://localhost:54321/health",
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      command: "npm run start -- -p 4300",
+      url: "http://localhost:4300/login",
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });

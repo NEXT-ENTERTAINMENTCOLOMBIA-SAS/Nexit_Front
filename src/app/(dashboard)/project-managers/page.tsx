@@ -13,6 +13,7 @@ import { useProvidersStore } from "@/store/providers-store";
 import { useUiStore } from "@/store/ui-store";
 import type { PanelPm, PanelPmProjectManager } from "@/types/api";
 import styles from "@/styles/dashboard.module.css";
+import { SolicitudesParaMi } from "./SolicitudesParaMi";
 
 type Detalle = "proyectos" | "clientes" | "proveedores" | "personas";
 
@@ -168,7 +169,9 @@ export default function ProjectManagersPage() {
     );
   }
 
-  const pms = panel ? [...panel.projectManagers].sort((a, b) => b.totalProyectos - a.totalProyectos || a.nombre.localeCompare(b.nombre, "es")) : [];
+  // Para quien no es admin, el backend devuelve también Project Managers con 0 proyectos suyos: en "Mis
+  // proyectos" esas filas en cero solo confunden, así que se ocultan.
+  const pms = panel ? [...panel.projectManagers].filter((pm) => esAdmin || pm.totalProyectos > 0).sort((a, b) => b.totalProyectos - a.totalProyectos || a.nombre.localeCompare(b.nombre, "es")) : [];
 
   return (
     <div>
@@ -192,6 +195,8 @@ export default function ProjectManagersPage() {
             <StatCard n={esAdmin ? proveedores.length : panel.resumen.proveedoresActivos} label="Proveedores" icon={Truck} accent="#7A4E00" />
           </div>
 
+          <SolicitudesParaMi />
+
           <section className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface shadow-[0_1px_3px_rgba(12,12,12,.04)]">
             <div className={clsx(GRID, "border-b border-border bg-bg/60 px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-text-3")}>
               <span>Project Manager</span>
@@ -206,7 +211,7 @@ export default function ProjectManagersPage() {
               </Fragment>
             ))}
             {panel.sinProjectManager && <FilaProjectManager pm={panel.sinProjectManager} sinAsignar />}
-            {pms.length === 0 && !panel.sinProjectManager && <div className="px-5 py-8 text-center text-[13px] text-text-3">Todavía no hay proyectos.</div>}
+            {pms.length === 0 && !panel.sinProjectManager && <div className="px-5 py-8 text-center text-[13px] text-text-3">{esAdmin ? "Todavía no hay proyectos." : "No tienes proyectos a tu cargo todavía."}</div>}
           </section>
         </div>
       ) : null}

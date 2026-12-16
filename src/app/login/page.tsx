@@ -13,9 +13,10 @@ import { authApi } from "@/services/api";
 import { ApiError } from "@/lib/api-client";
 import { supabase } from "@/lib/supabase-client";
 import { validatePassword } from "@/lib/password-policy";
-import { PASSWORD_SET_METADATA, confirmarContrasenaEnBackend, tieneContrasenaMarcada } from "@/lib/password-status";
+import { PASSWORD_SET_METADATA, confirmarContrasenaEnBackend, tieneContrasenaMarcada, guardarContrasena } from "@/lib/password-status";
 import { esDominioPermitido, mensajeDominioNoPermitido } from "@/lib/dominios-correo";
 import { getLastSection } from "@/lib/last-section";
+import { normalizarCodigo, traducirErrorAuth } from "@/lib/auth-errors";
 import styles from "@/styles/login.module.css";
 
 /** Recuerda el último correo usado para iniciar sesión, en este navegador
@@ -108,6 +109,11 @@ export default function LoginPage() {
   // que sí tiene contraseña, así que se corrige la marca para que el próximo ingreso no vuelva a
   // pedirle crearla.
   const [marcaPorVerificar, setMarcaPorVerificar] = useState(false);
+  // Aviso cuando el dashboard cerró la sesión porque la cuenta está desactivada (?motivo=cuenta-inactiva).
+  const [avisoCuentaInactiva, setAvisoCuentaInactiva] = useState(false);
+  // Quien ya tiene contraseña y elige "¿Prefieres iniciar con código?": sin esto, "Enviar código"
+  // volvía a consultar la cuenta y lo regresaba al paso de contraseña, sin forma de usar el código.
+  const [prefiereCodigo, setPrefiereCodigo] = useState(false);
 
   // Autodetección "recurrente" al cargar la pantalla (docs/30): si el correo
   // recordado ya tiene contraseña configurada, salta directo al paso de
@@ -115,6 +121,14 @@ export default function LoginPage() {
   // caído, cuenta sin marca aún, etc.) o dice que no tiene, se queda en el
   // paso de correo como siempre -- por eso el catch no hace nada: se degrada
   // con gracia al comportamiento manual que ya existía (docs/10 §2.2).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("motivo") !== "cuenta-inactiva") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- el motivo solo se puede leer ya montado (igual que el correo recordado)
+    setAvisoCuentaInactiva(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   useEffect(() => {
     let correoRecordado = "";
     try {
@@ -159,9 +173,11 @@ export default function LoginPage() {
    * no depende de Nexit_Back y nunca debe quedar bloqueado por él.
    */
   async function manejarContinuarConCorreo() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     if (!email.trim()) return setError("Escribe tu correo.");
     if (!esDominioPermitido(email)) return setError(mensajeDominioNoPermitido());
+    if (prefiereCodigo) return enviarCodigo();
     setSubmitting(true);
     let tieneContrasena = false;
     try {
@@ -197,18 +213,19 @@ export default function LoginPage() {
     setSubmitting(true);
     const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim() });
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     pushToast("Te enviamos un código de 6 dígitos a tu correo", "info");
     setStep("otp");
   }
 
   async function verificarCodigo() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     if (!code.trim()) return setError("Escribe el código que te llegó por correo.");
     setSubmitting(true);
-    const { data, error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
+    const { data, error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token: normalizarCodigo(code), type: "email" });
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     setCode("");
     // Si esta cuenta ya creó su contraseña antes (aunque el backend todavía no lo sepa, por ejemplo
     // porque no había terminado su registro), no se la volvemos a pedir: ver password-status.ts.
@@ -222,15 +239,17 @@ export default function LoginPage() {
   }
 
   async function crearContrasena() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     const validationError = validatePassword(password, confirmPassword);
     if (validationError) return setError(validationError);
     setSubmitting(true);
     // La marca `password_set` viaja en el mismo updateUser: así queda guardada aunque esta persona
     // todavía no tenga perfil (el backend solo puede marcarla cuando ya existe su fila en `usuarios`).
-    const { error: err } = await supabase.auth.updateUser({ password, data: PASSWORD_SET_METADATA });
+    // Si ya tenía esa misma contraseña, se acepta (ver guardarContrasena).
+    const err = await guardarContrasena(supabase, password);
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     rememberEmail(email.trim());
     // Best-effort (docs/30): marca la cuenta como "recurrente" para la próxima vez. Si falla, no
     // bloquea el login -- el enlace manual de respaldo sigue disponible.
@@ -240,49 +259,53 @@ export default function LoginPage() {
   }
 
   async function iniciarConContrasena() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     if (!email.trim()) return setError("Escribe tu correo.");
     if (!password) return setError("Escribe tu contraseña.");
     setSubmitting(true);
     const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     rememberEmail(email.trim());
     if (marcaPorVerificar) void confirmarContrasenaEnBackend();
     goToDashboard();
   }
 
   async function solicitarRecuperacion() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     if (!email.trim()) return setError("Escribe tu correo.");
     if (!esDominioPermitido(email)) return setError(mensajeDominioNoPermitido());
     setSubmitting(true);
     const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     pushToast("Te enviamos un código de recuperación a tu correo", "info");
     setStep("recover-code");
   }
 
   async function verificarCodigoRecuperacion() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     if (!code.trim()) return setError("Escribe el código que te llegó por correo.");
     setSubmitting(true);
-    const { error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "recovery" });
+    const { error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token: normalizarCodigo(code), type: "recovery" });
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     setCode("");
     setStep("recover-password");
   }
 
   async function guardarNuevaContrasena() {
+    if (submitting) return; // Enter repetido o doble clic: no mandar dos veces
     setError(null);
     const validationError = validatePassword(password, confirmPassword);
     if (validationError) return setError(validationError);
     setSubmitting(true);
     const { error: err } = await supabase.auth.updateUser({ password, data: PASSWORD_SET_METADATA });
     setSubmitting(false);
-    if (err) return setError(err.message);
+    if (err) return setError(traducirErrorAuth(err));
     // Best-effort (docs/30) -- ver comentario de crearContrasena().
     await confirmarContrasenaEnBackend();
     pushToast("Contraseña actualizada", "success");
@@ -293,6 +316,13 @@ export default function LoginPage() {
     <>
       <Intro />
       <AuthShell>
+          {/* Va arriba de cualquier paso: si el correo recordado ya tiene contraseña, la pantalla
+              abre directo en "Bienvenido de nuevo" y antes el aviso no se veía. */}
+          {avisoCuentaInactiva && (
+            <div role="alert" className="mb-5 rounded-[var(--radius-md)] border border-red/30 bg-red-light px-3.5 py-3 text-[13px] leading-[1.5] text-red">
+              Tu cuenta está desactivada, así que se cerró la sesión. Si crees que es un error, habla con un administrador.
+            </div>
+          )}
           {step === "email" && (
             <>
               <div className="mb-1.5 text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">Bienvenido</div>
@@ -321,8 +351,8 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <a
-                className="mt-4 block cursor-pointer text-center text-[13px] text-text-3 hover:underline"
+              <button type="button"
+                className="mt-4 block w-full cursor-pointer text-center text-[13px] text-text-3 hover:underline"
                 onClick={() => {
                   setError(null);
                   setMarcaPorVerificar(true);
@@ -330,7 +360,7 @@ export default function LoginPage() {
                 }}
               >
                 ¿Ya tienes contraseña? <span className="font-medium text-text">Inicia sesión</span>
-              </a>
+              </button>
             </>
           )}
 
@@ -365,18 +395,18 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <a className="mt-3.5 block cursor-pointer text-center text-xs text-teal-mid hover:underline" onClick={enviarCodigo}>
+              <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-teal-mid hover:underline" onClick={() => !submitting && enviarCodigo()}>
                 Reenviar código
-              </a>
-              <a
-                className="mt-1.5 block cursor-pointer text-center text-xs text-text-3 hover:underline"
+              </button>
+              <button type="button"
+                className="mt-1.5 block w-full cursor-pointer text-center text-xs text-text-3 hover:underline"
                 onClick={() => {
                   setError(null);
                   setStep("email");
                 }}
               >
                 Volver
-              </a>
+              </button>
             </>
           )}
 
@@ -441,7 +471,7 @@ export default function LoginPage() {
               </Field>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="block text-xs font-medium text-text-2">Contraseña</label>
-                <a
+                <button type="button"
                   className="cursor-pointer text-xs text-teal-mid hover:underline"
                   onClick={() => {
                     setError(null);
@@ -450,7 +480,7 @@ export default function LoginPage() {
                   }}
                 >
                   ¿La olvidaste?
-                </a>
+                </button>
               </div>
               <div className="mb-3.5">
                 <PasswordInput
@@ -478,16 +508,17 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <a
-                className="mt-3.5 block cursor-pointer text-center text-xs text-teal-mid hover:underline"
+              <button type="button"
+                className="mt-3.5 block w-full cursor-pointer text-center text-xs text-teal-mid hover:underline"
                 onClick={() => {
                   setError(null);
                   setPassword("");
+                  setPrefiereCodigo(true);
                   setStep("email");
                 }}
               >
                 ¿Prefieres iniciar con código?
-              </a>
+              </button>
             </>
           )}
 
@@ -519,15 +550,15 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <a
-                className="mt-3.5 block cursor-pointer text-center text-xs text-text-3 hover:underline"
+              <button type="button"
+                className="mt-3.5 block w-full cursor-pointer text-center text-xs text-text-3 hover:underline"
                 onClick={() => {
                   setError(null);
                   setStep("password");
                 }}
               >
                 Volver
-              </a>
+              </button>
             </>
           )}
 
@@ -562,9 +593,20 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <a className="mt-3.5 block cursor-pointer text-center text-xs text-teal-mid hover:underline" onClick={solicitarRecuperacion}>
+              <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-teal-mid hover:underline" onClick={solicitarRecuperacion}>
                 Reenviar código
-              </a>
+              </button>
+              <button
+                type="button"
+                className="mt-1.5 block w-full cursor-pointer text-center text-xs text-text-3 hover:underline"
+                onClick={() => {
+                  setError(null);
+                  setCode("");
+                  setStep("recover-request");
+                }}
+              >
+                Volver
+              </button>
             </>
           )}
       </AuthShell>

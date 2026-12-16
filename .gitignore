@@ -47,4 +47,8 @@ yarn-error.log*
 next-env.d.ts
 
 # archivos locales de Claude Code
-.claude/settings.local.json
+.claude/
+
+# editores
+.vscode/
+.idea/

@@ -53,6 +53,7 @@ apunta al backend en Railway.
 - `src/services/api/` -- llamadas a la API del backend.
 - `src/store/` -- estado global (Zustand), uno por dominio.
 - `src/lib/` -- clientes de API/Supabase, utilidades transversales.
+- `src/hooks/` -- hooks propios (`use-*`): pila de Escape, filtros, borradores, tema, refresco en vivo.
 - `src/proxy.ts` -- validacion de sesion server-side por ruta.
 
 ## Flujo de autenticacion y registro
@@ -69,7 +70,9 @@ apunta al backend en Railway.
 
 `.github/workflows/ci.yml`: lint, chequeo de tipos (`tsc --noEmit`),
 auditoria de dependencias, pruebas unitarias (Vitest), build de produccion
-y pruebas end-to-end (Playwright) en cada push/PR a `main`.
+y pruebas end-to-end (Playwright) en cada push/PR a `main`. Las end-to-end usan un
+Supabase falso y un backend simulado (`e2e/support/`), por eso el build del CI apunta a
+`http://localhost:54321`; en local: `npm run e2e:build` y `npm run test:e2e`.
 
 ## Sobre AGENTS.md de este repo
 
@@ -78,10 +81,3 @@ re-escribe automaticamente `next dev` (viene de
 `node_modules/next/dist/server/lib/generate-agent-files.js`) -- no editarlo
 a mano, se vuelve a poner solo. `CLAUDE.md` importa tanto ese archivo como
 este.
-
-## Pendiente conocido
-
-- `docs/superpowers/plans/` y `docs/superpowers/specs/` son documentos de
-  diseno/planificacion puntual (por ejemplo el sistema visual), no una
-  bitacora general del proyecto ni el estado actual -- no asumir que estan
-  vigentes sin revisar.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Modal } from "./Modal";
 import { Button } from "./primitives";
@@ -45,6 +45,17 @@ export function ConfirmDialog({
 }) {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState(false);
+  const campoId = useId();
+  // Al volver a abrirse empieza en blanco, también cuando se cerró desde afuera tras confirmar
+  // (antes reaparecía el comentario de la vez anterior).
+  const [estabaAbierto, setEstabaAbierto] = useState(open);
+  if (open !== estabaAbierto) {
+    setEstabaAbierto(open);
+    if (open) {
+      setTexto("");
+      setError(false);
+    }
+  }
 
   function cerrar() {
     setTexto("");
@@ -66,6 +77,7 @@ export function ConfirmDialog({
       onClose={cerrar}
       title={title}
       maxWidth={470}
+      elevated
       footer={
         <>
           <Button onClick={cerrar} disabled={loading}>
@@ -91,10 +103,14 @@ export function ConfirmDialog({
       </div>
       {comentario && (
         <div className="mt-4">
-          <label className="mb-1.5 block text-xs font-medium text-text-2">
-            {comentario} {comentarioRequerido && <span className="text-red">*</span>}
+          <label htmlFor={campoId} className="mb-1.5 block text-xs font-medium text-text-2">
+            {comentario} {comentarioRequerido && <span className="text-red" aria-hidden>*</span>}
           </label>
           <Textarea
+            id={campoId}
+            aria-required={comentarioRequerido || undefined}
+            aria-invalid={error || undefined}
+            aria-describedby={error ? `${campoId}-error` : undefined}
             value={texto}
             onChange={(e) => {
               setTexto(e.target.value);
@@ -103,7 +119,7 @@ export function ConfirmDialog({
             maxLength={500}
             invalid={error}
           />
-          {error && <div className="mt-1 text-xs text-red">Escribe por qué se debe eliminar.</div>}
+          {error && <div id={`${campoId}-error`} className="mt-1 text-xs text-red">Escribe por qué se debe eliminar.</div>}
         </div>
       )}
     </Modal>

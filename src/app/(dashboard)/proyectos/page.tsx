@@ -15,10 +15,12 @@ import { useProvidersStore } from "@/store/providers-store";
 import { usePageToolbarStore, type SearchSuggestion } from "@/store/page-toolbar-store";
 import { useUiStore } from "@/store/ui-store";
 import { useOpciones } from "@/store/config-store";
-import { readFilterState, writeFilterState } from "@/lib/use-filter-state";
-import { useGridColumns } from "@/lib/use-grid-columns";
-import { useLiveRefresh } from "@/lib/use-live-refresh";
+import { readFilterState, writeFilterState } from "@/hooks/use-filter-state";
+import { useGridColumns } from "@/hooks/use-grid-columns";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { proyectosApi } from "@/services/api/proyectos-service";
+import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
+import { esConflictoDeEdicion } from "@/lib/concurrency";
 import { proyectoAdjuntosApi } from "@/services/api/proyecto-adjuntos-service";
 import type { PendingAttachment } from "@/components/ui/EntityAttachments";
 import type { AlertaProyecto, Proyecto, ProyectoInput, ProyectosPagina } from "@/types/api";
@@ -118,6 +120,13 @@ export default function ProyectosPage() {
     window.addEventListener("nexit:search", onGlobalSearch);
     return () => window.removeEventListener("nexit:search", onGlobalSearch);
   }, [set]);
+
+  // Refleja en la barra superior lo que esta pantalla está filtrando de verdad (búsqueda restaurada
+  // de la visita anterior, o borrada desde el chip de filtros), para que el campo y la lista no
+  // muestren cosas distintas.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("nexit:search-value", { detail: search }));
+  }, [search]);
 
   // --- Datos: una página (o el tablero) pedida al servidor con los filtros aplicados -----------------
   const pageSize = vista === "board" ? MAX_TABLERO : perPage;
@@ -232,10 +241,41 @@ export default function ProyectosPage() {
     set("alerta", alerta === a ? "" : a);
   }
 
+  // Edición simultánea (ver lib/concurrency.ts): lo que la persona intentó guardar queda acá mientras decide.
+  const [conflicto, setConflicto] = useState<ProyectoInput | null>(null);
+  const [resolviendoConflicto, setResolviendoConflicto] = useState(false);
+
+  async function verCambiosConflicto() {
+    const id = editing?.id;
+    setConflicto(null);
+    setFormOpen(false);
+    setEditing(null);
+    await cargar(true);
+    if (id) setDetailId(id);
+  }
+
+  async function guardarIgualConflicto() {
+    if (!editing || !conflicto) return;
+    setResolviendoConflicto(true);
+    try {
+      const actual = await proyectosApi.getById(editing.id);
+      await updateProject(editing.id, { ...conflicto, version: actual.version });
+      pushToast("Proyecto actualizado", "success");
+      setConflicto(null);
+      setFormOpen(false);
+      setEditing(null);
+      await cargar(true);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "No se pudo guardar el proyecto", "danger");
+    } finally {
+      setResolviendoConflicto(false);
+    }
+  }
+
   async function handleSave(input: ProyectoInput) {
     try {
       if (editing) {
-        await updateProject(editing.id, input);
+        await updateProject(editing.id, { ...input, version: editing.version });
         pushToast("Proyecto actualizado", "success");
         setFormOpen(false);
         setEditing(null);
@@ -255,6 +295,11 @@ export default function ProyectosPage() {
       }
       void cargar(true);
     } catch (err) {
+      // Otra persona guardó este registro mientras estaba abierto: se avisa en vez de pisarlo.
+      if (editing && esConflictoDeEdicion(err)) {
+        setConflicto(input);
+        return;
+      }
       pushToast(err instanceof Error ? err.message : "No se pudo guardar el proyecto", "danger");
     }
   }
@@ -282,6 +327,12 @@ export default function ProyectosPage() {
       void cargar(true);
     } catch (err) {
       setDatos(antes);
+      if (esConflictoDeEdicion(err)) {
+        // El tablero tenía una versión vieja: se recarga para que se vea lo que guardó la otra persona.
+        pushToast(`Otra persona acaba de cambiar “${p.nombre}”. Se actualizó el tablero; vuelve a moverlo si hace falta.`, "info");
+        void cargar(true);
+        return;
+      }
       pushToast(err instanceof Error ? err.message : "No se pudo cambiar el estado", "danger");
     }
   }
@@ -304,7 +355,9 @@ export default function ProyectosPage() {
           <h1 className={styles.h1}>Gestión de proyectos</h1>
           <p className="mb-5 text-[13px] text-text-2">Cada evento con su cliente, equipo asignado, estado y proveedores vinculados.</p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* flex-wrap: en el celular "Vistas" y las tres pestañas no caben en una línea y la página
+            se salía de la pantalla a lo ancho. */}
+        <div className="flex flex-wrap items-center gap-2">
           <SavedViews<FiltrosProyecto> clave="proyectos" actual={filtros} hayFiltros={hayFiltros} onApply={(f) => { setFiltros({ ...FILTROS_VACIOS, ...f }); setPage(1); }} />
           <TabsShell>
             <TabButton active={vista === "cards"} icon={LayoutGrid} onClick={() => set("vista", "cards")}>Tarjetas</TabButton>
@@ -366,6 +419,15 @@ export default function ProyectosPage() {
         </div>
       )}
 
+      <ConflictoEdicionDialog
+        open={!!conflicto}
+        entidad="proyecto"
+        nombre={editing?.nombre}
+        loading={resolviendoConflicto}
+        onVerCambios={() => void verCambiosConflicto()}
+        onGuardarIgual={() => void guardarIgualConflicto()}
+        onClose={() => setConflicto(null)}
+      />
       <ProjectFormModal
         open={formOpen}
         onClose={() => {

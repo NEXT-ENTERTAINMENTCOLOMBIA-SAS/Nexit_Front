@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const confirmarMock = vi.fn();
 vi.mock("@/services/api/auth-service", () => ({ authApi: { confirmarContrasena: () => confirmarMock() } }));
 
-const { PASSWORD_SET_METADATA, tieneContrasenaMarcada, confirmarContrasenaEnBackend } = await import("./password-status");
+const { PASSWORD_SET_METADATA, tieneContrasenaMarcada, confirmarContrasenaEnBackend, guardarContrasena } = await import("./password-status");
 
 describe("tieneContrasenaMarcada", () => {
   it("es true solo cuando user_metadata.password_set === true", () => {
@@ -56,5 +56,34 @@ describe("confirmarContrasenaEnBackend", () => {
     await expect(promesa).resolves.toBe(false);
     expect(confirmarMock).toHaveBeenCalledTimes(2);
     expect(console.warn).toHaveBeenCalled();
+  });
+});
+
+/**
+ * Una cuenta antigua que ya tenía contraseña pero no la marca entra con código y se le pide "crear"
+ * contraseña. Si escribe la misma que ya tenía, Supabase responde `same_password`: antes eso la dejaba
+ * atascada con "La nueva contraseña debe ser distinta de la anterior" aunque su contraseña es justo esa.
+ */
+describe("guardarContrasena", () => {
+  function clienteFalso(respuestas: ({ code: string; message: string } | null)[]) {
+    const updateUser = vi.fn(async () => ({ error: respuestas.shift() ?? null }));
+    return { auth: { updateUser } };
+  }
+
+  it("guarda la contraseña junto con la marca", async () => {
+    const supabase = clienteFalso([null]);
+    expect(await guardarContrasena(supabase, "Segura-2026!")).toBeNull();
+    expect(supabase.auth.updateUser).toHaveBeenCalledWith({ password: "Segura-2026!", data: PASSWORD_SET_METADATA });
+  });
+
+  it("si es la misma contraseña que ya tenía, la da por buena y solo pone la marca", async () => {
+    const supabase = clienteFalso([{ code: "same_password", message: "New password should be different from the old password." }, null]);
+    expect(await guardarContrasena(supabase, "Segura-2026!")).toBeNull();
+    expect(supabase.auth.updateUser).toHaveBeenLastCalledWith({ data: PASSWORD_SET_METADATA });
+  });
+
+  it("cualquier otro error se devuelve tal cual", async () => {
+    const error = { code: "weak_password", message: "Password should be stronger" };
+    expect(await guardarContrasena(clienteFalso([error]), "x")).toEqual(error);
   });
 });

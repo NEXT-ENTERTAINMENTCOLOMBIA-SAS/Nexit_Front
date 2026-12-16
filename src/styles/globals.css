@@ -60,7 +60,7 @@
 
 /* ==========================================================================
    Modo oscuro (2026-10-05). Se activa con data-theme="dark" en <html> (botón en el menú de la
-   cuenta; ver lib/use-theme.ts). Solo redefine los mismos tokens: nada se rediseña. Los colores
+   cuenta; ver hooks/use-theme.ts). Solo redefine los mismos tokens: nada se rediseña. Los colores
    de estado (chips de Activo/En curso, etc.) conservan su fondo claro a propósito para seguir
    legibles. Los pocos colores escritos a mano en componentes sueltos quedan claros: se irán
    pasando a tokens a medida que se toquen esas pantallas.

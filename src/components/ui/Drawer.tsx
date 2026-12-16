@@ -3,7 +3,8 @@
 import { useRef, type ChangeEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, Minimize2, Upload, X } from "lucide-react";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
+import { useCerrarConEscape } from "@/hooks/use-escape-stack";
 import styles from "@/styles/drawer.module.css";
 
 /**
@@ -43,16 +44,22 @@ export function Drawer({
   children: ReactNode;
 }) {
   useBodyScrollLock(open);
+  // Escape cierra el panel (antes no hacía nada); con un aviso encima, cierra primero el aviso.
+  useCerrarConEscape(open, onClose);
   if (typeof document === "undefined") return null;
 
   return createPortal(
     <div
       className={`fixed inset-0 ${size === "form" ? "z-[55]" : "z-50"} flex items-start justify-end bg-black/40 transition-opacity`}
       style={{ opacity: open ? 1 : 0, pointerEvents: open ? "all" : "none" }}
+      aria-hidden={!open}
+      inert={!open}
       onClick={onClose}
     >
       <div
         ref={panelRef}
+        role="dialog"
+        aria-modal="true"
         className={`flex h-screen ${size === "detail" ? (wide ? styles.panelDetailWide : styles.panelDetail) : styles.panel} flex-col overflow-y-auto border-l border-border bg-surface transition-transform`}
         style={{ transform: open ? "translateX(0)" : "translateX(20px)" }}
         onClick={(e) => e.stopPropagation()}

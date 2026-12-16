@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store/auth-store";
 import clsx from "clsx";
 import { Bell, BellOff, CheckCheck, ShieldQuestion, UserPlus, UserX, X } from "lucide-react";
 import { haceCuanto } from "@/lib/format";
@@ -45,6 +46,7 @@ const ESTILO_POR_DEFECTO = { icon: Bell, bg: "var(--gray-light)", c: "var(--text
  */
 export function NotificationsBell() {
   const router = useRouter();
+  const esAdmin = useAuthStore((s) => s.user?.rol === "admin" || s.user?.rol === "super_admin");
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notificacion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,10 @@ export function NotificationsBell() {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+      }
     }
     document.addEventListener("mousedown", onClick);
     window.addEventListener("keydown", onKey);
@@ -95,7 +100,11 @@ export function NotificationsBell() {
       }
     }
     setOpen(false);
-    const ruta = n.tipoEntidad ? RUTA_POR_ENTIDAD[n.tipoEntidad] : undefined;
+    // Una solicitud por decidir lleva a donde se decide (antes llevaba a la lista de clientes/proveedores/
+    // proyectos, donde no hay cómo aprobarla ni rechazarla): un admin la ve en Usuarios; un director, la
+    // de un proyecto a su cargo, en Mis proyectos.
+    const porDecidir = n.tipo === "solicitud_eliminacion_creada" || n.tipo === "solicitud_eliminacion_endosada";
+    const ruta = porDecidir ? (esAdmin ? "/usuarios" : "/project-managers") : n.tipoEntidad ? RUTA_POR_ENTIDAD[n.tipoEntidad] : undefined;
     if (ruta) router.push(n.tipoEntidad === "proyecto" && n.entidadId ? `${ruta}?open=${n.entidadId}` : ruta);
   }
 

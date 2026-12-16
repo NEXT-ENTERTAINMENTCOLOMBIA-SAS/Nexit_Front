@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { fileIcon, fmtSize } from "@/lib/format";
 import { toSafeHref } from "@/lib/url-safety";
 import { useUiStore } from "@/store/ui-store";
+import { useAuthStore } from "@/store/auth-store";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -76,6 +77,10 @@ export function EntityAttachments<T extends AttachmentLike>({
   onPendingChange?: (next: PendingAttachment[]) => void;
 }) {
   const pushToast = useUiStore((s) => s.pushToast);
+  // Borrar un archivo o link ya guardado es solo para administradores (el back responde 403 al
+  // resto); antes el botón salía igual y terminaba en "Ocurrió un error inesperado".
+  const rol = useAuthStore((s) => s.user?.rol);
+  const puedeEliminar = rol === "admin" || rol === "super_admin";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [linkName, setLinkName] = useState("");
@@ -348,6 +353,7 @@ export function EntityAttachments<T extends AttachmentLike>({
                     <Download size={14} strokeWidth={2} />
                   )}
                 </button>
+                {(entityId === null || puedeEliminar) && (
                 <button
                   onClick={() => removeAdjunto(a.id)}
                   className="flex cursor-pointer items-center rounded-[var(--radius-md)] border-none bg-transparent p-1.5 text-red hover:bg-border"
@@ -355,6 +361,7 @@ export function EntityAttachments<T extends AttachmentLike>({
                 >
                   <X size={14} strokeWidth={2} />
                 </button>
+                )}
               </div>
             </div>
           );

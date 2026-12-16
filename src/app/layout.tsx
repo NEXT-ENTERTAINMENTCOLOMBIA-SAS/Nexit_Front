@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import "@/styles/globals.css";
 import { Toaster } from "@/components/ui/Toaster";
 import { MonitoreoInit } from "@/components/ui/MonitoreoInit";
-import { SCRIPT_TEMA } from "@/lib/use-theme";
+import { SCRIPT_TEMA } from "@/hooks/use-theme";
 
 // Archivo (headings/body) + IBM Plex Mono (eyebrow labels, mono data) --
 // ported 2026-08-28 from the approved Claude Diseño mockup, replacing the

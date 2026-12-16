@@ -125,8 +125,9 @@ export function ProjectDetail({
   const whatsappHref = primerTelefono ? `https://wa.me/${primerTelefono.replace(/[^\d]/g, "")}` : null;
   const primerEmail = cliente?.emails[0]?.email;
   const correoHref = primerEmail ? `mailto:${primerEmail}` : null;
-  const fechaEventoLabel = fmtDateLong(project.fechaEvento?.slice(0, 10)) || "Sin fecha";
-  const fechaSolicitudLabel = fmtDateLong(project.fechaSolicitud?.slice(0, 10)) || "Sin fecha";
+  // fmtDateLong devuelve "—" sin fecha (nunca vacío), así que el "|| 'Sin fecha'" de antes no hacía nada.
+  const fechaEventoLabel = project.fechaEvento ? fmtDateLong(project.fechaEvento.slice(0, 10)) : "Sin fecha";
+  const fechaSolicitudLabel = project.fechaSolicitud ? fmtDateLong(project.fechaSolicitud.slice(0, 10)) : "Sin fecha";
   const facturaLabel = project.pagado
     ? `${project.numeroFactura || "Sin número"} · Pagada`
     : project.numeroFactura
@@ -154,9 +155,12 @@ export function ProjectDetail({
           <Badge bg={st.bg} color={st.c}>
             {estadoNombre}
           </Badge>
-          <Badge bg="#F1EFE8" color="#0C0C0C">
-            {fechaEventoLabel}
-          </Badge>
+          {/* Sin fecha de evento no se muestra la etiqueta: antes salía una pastilla vacía con "—". */}
+          {project.fechaEvento && (
+            <Badge bg="#F1EFE8" color="#0C0C0C">
+              {fechaEventoLabel}
+            </Badge>
+          )}
           {(project.tipoProyecto || project.prioridad) && (
             <Badge bg="#F1EFE8" color="#0C0C0C">
               {[project.tipoProyecto, project.prioridad].filter(Boolean).join(" · ")}

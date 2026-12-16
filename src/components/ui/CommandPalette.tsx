@@ -100,7 +100,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") return cerrar();
+    if (e.key === "Escape") {
+      e.preventDefault(); // que no cierre también el panel abierto debajo
+      return cerrar();
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActivo((a) => Math.min(a + 1, resultados.length - 1));

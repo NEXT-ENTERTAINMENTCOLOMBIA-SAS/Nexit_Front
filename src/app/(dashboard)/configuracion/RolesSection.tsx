@@ -6,6 +6,7 @@ import { RowAction } from "@/components/ui/Table";
 import { Input } from "@/components/ui/form";
 import { Badge } from "@/components/ui/primitives";
 import { ROLES, ROL_COLORS } from "@/lib/constants";
+import { useAuthStore } from "@/store/auth-store";
 import { useConfigStore, useRolDescripciones, useRolLabels } from "@/store/config-store";
 import { useUiStore } from "@/store/ui-store";
 import type { Rol } from "@/types/api";
@@ -16,6 +17,9 @@ export function RolesSection() {
   const descripciones = useRolDescripciones();
   const updateRol = useConfigStore((s) => s.updateRol);
   const pushToast = useUiStore((s) => s.pushToast);
+  // El back solo deja que un super admin cambie el rol super_admin (a un admin le responde 403).
+  const miRol = useAuthStore((s) => s.user?.rol);
+  const puedeEditar = (r: Rol) => r !== "super_admin" || miRol === "super_admin";
   const [editando, setEditando] = useState<Rol | null>(null);
   const [etiqueta, setEtiqueta] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -63,7 +67,9 @@ export function RolesSection() {
                 </div>
                 <p className="mt-1 text-[12.5px] text-text-2">{descripciones[r]}</p>
               </div>
-              <RowAction label="Editar" onClick={() => empezar(r)}><Pencil size={13} strokeWidth={1.8} /></RowAction>
+              {puedeEditar(r) && (
+                <RowAction label="Editar" onClick={() => empezar(r)}><Pencil size={13} strokeWidth={1.8} /></RowAction>
+              )}
             </>
           )}
         </div>

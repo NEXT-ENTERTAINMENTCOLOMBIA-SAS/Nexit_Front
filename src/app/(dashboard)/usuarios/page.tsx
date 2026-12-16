@@ -161,12 +161,22 @@ export default function UsuariosPage() {
     return () => window.removeEventListener("nexit:search", onGlobalSearch);
   }, []);
 
+  // Refleja en la barra superior lo que esta pantalla está filtrando de verdad (búsqueda restaurada
+  // de la visita anterior, o borrada desde el chip de filtros), para que el campo y la lista no
+  // muestren cosas distintas.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("nexit:search-value", { detail: search }));
+  }, [search]);
+
   /**
    * Barra superior de esta pantalla: buscador, Excel y "Nuevo usuario" -- el mismo sitio donde
    * las otras secciones tienen su "Nuevo cliente" / "Nuevo proyecto". Importar acá NO crea
    * usuarios: invita a los correos del archivo (Nexit_Back/docs/36), por eso los textos propios.
    */
   useEffect(() => {
+    // Quien no es admin ve el aviso de "solo administradores": sin barra de Excel (exportar le responde
+    // 403) ni buscador de una lista que no se le muestra.
+    if (!esAdmin) return;
     setToolbar({
       entidad: "usuarios",
       searchPlaceholder: "Buscar por nombre, correo o rol…",
@@ -218,7 +228,15 @@ export default function UsuariosPage() {
     return clearToolbar;
   }, [setToolbar, clearToolbar, esAdmin, load, usuarios, rolLabels]);
 
-  const presenciaPorId = useMemo(() => new Map(presencia.map((p) => [p.id, p])), [presencia]);
+  // Quien está mirando esta pantalla está conectado por definición. La lista de presencia se pide al
+  // mismo tiempo que el primer "ping" del layout, así que a veces llegaba antes y la propia persona
+  // salía como "Desconectado" (y no contaba en "Conectados ahora").
+  const presenciaPorId = useMemo(() => {
+    const mapa = new Map(presencia.map((p) => [p.id, p]));
+    const yo = authUser?.id ? mapa.get(authUser.id) : undefined;
+    if (yo) mapa.set(yo.id, { ...yo, enLinea: true });
+    return mapa;
+  }, [presencia, authUser?.id]);
 
   const invitacionesPendientes = useMemo(() => invitaciones.filter((i) => i.estado === "Pendiente"), [invitaciones]);
   const invitacionesVisibles = verInvitacionesRespondidas ? invitaciones : invitacionesPendientes;
@@ -245,10 +263,10 @@ export default function UsuariosPage() {
   const stats = useMemo(
     () => ({
       total: usuarios.length,
-      conectados: presencia.filter((p) => p.enLinea).length,
+      conectados: [...presenciaPorId.values()].filter((p) => p.enLinea).length,
       pendientes: invitacionesPendientes.length,
     }),
-    [usuarios, presencia, invitacionesPendientes],
+    [usuarios, presenciaPorId, invitacionesPendientes],
   );
 
   const usuariosVisibles = useMemo(() => {

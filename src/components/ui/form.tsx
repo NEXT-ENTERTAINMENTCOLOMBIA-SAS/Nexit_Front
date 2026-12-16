@@ -7,7 +7,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
-import { cloneElement, isValidElement, useState } from "react";
+import { cloneElement, isValidElement, useId, useState } from "react";
 import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
 
@@ -44,13 +44,27 @@ export function Field({
   children: ReactNode;
   hint?: ReactNode;
 }) {
+  // La etiqueta queda unida a su casilla (htmlFor/id) cuando la casilla es un campo de texto,
+  // contraseña, lista o texto largo: así un lector de pantalla la lee al entrar y un clic en la
+  // etiqueta enfoca la casilla. Antes la etiqueta estaba suelta y la casilla no tenía nombre.
+  const idAuto = useId();
+  const errorId = `${idAuto}-error`;
+  const esCampo =
+    isValidElement(children) &&
+    (CAMPOS.has(children.type as unknown) || ["input", "textarea", "select"].includes(children.type as string));
+  const idCampo = esCampo ? ((children as ReactElement<{ id?: string }>).props.id ?? idAuto) : undefined;
   // Mantiene la validación junto al control, como en el HTML aprobado: el
   // mensaje explica el error y el borde rojo identifica de inmediato el campo
   // que requiere atención. `children` puede ser un contenedor (por ejemplo,
   // la lista de teléfonos), por lo que solo se inyecta la prop en controles
   // que acepten `invalid`.
-  const control =
-    error && isValidElement(children)
+  const control = esCampo
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        id: idCampo,
+        ...(required ? { "aria-required": true } : {}),
+        ...(error ? { invalid: true, "aria-invalid": true, "aria-describedby": errorId } : {}),
+      })
+    : error && isValidElement(children)
       ? cloneElement(children as ReactElement<{ invalid?: boolean; "aria-invalid"?: boolean }>, {
           invalid: true,
           "aria-invalid": true,
@@ -59,15 +73,15 @@ export function Field({
 
   return (
     <div className="mb-3.5">
-      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-2">
+      <label htmlFor={idCampo} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-text-2">
         {Icon && <Icon size={13} strokeWidth={1.9} className="text-text-3" aria-hidden />}
         <span>
-          {label} {required && <span className="text-red">*</span>}
+          {label} {required && <span className="text-red" aria-hidden>*</span>}
         </span>
       </label>
       {control}
       {hint}
-      {error && <div className="mt-1 text-xs text-red">{error}</div>}
+      {error && <div id={errorId} className="mt-1 text-xs text-red">{error}</div>}
     </div>
   );
 }
@@ -161,3 +175,6 @@ export function FieldGroup({ title, children }: { title: ReactNode; children: Re
     </div>
   );
 }
+
+/** Componentes de casilla a los que `Field` les une la etiqueta (ver arriba). */
+const CAMPOS = new Set<unknown>([Input, PasswordInput, Select, Textarea]);

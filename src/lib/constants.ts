@@ -9,16 +9,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export const AVATAR_COLORS: { bg: string; text: string }[] = [
-  { bg: "#E1F5EE", text: "#085041" },
-  { bg: "#E6F1FB", text: "#0C447C" },
-  { bg: "#EEEDFE", text: "#26215C" },
-  { bg: "#FAEEDA", text: "#633806" },
-  { bg: "#FAECE7", text: "#712B13" },
-  { bg: "#FBEAF0", text: "#72243E" },
-  { bg: "#EAF3DE", text: "#27500A" },
-  { bg: "#F1EFE8", text: "#444441" },
-];
 
 /**
  * Los `estado` reales (proveedor.estado, EstadoProyecto.nombre) son
@@ -151,3 +141,7 @@ export const FILE_TYPE_ICONS: Record<string, LucideIcon> = {
   zip: FileArchive,
   rar: FileArchive,
 };
+
+/** Estados de proyecto que significan "ya se cerró" (en minúsculas). Misma lista que
+ *  Nexit_Back/src/Nexit.Core/Utils/EstadosProyectoTerminales.cs. */
+export const ESTADOS_PROYECTO_TERMINALES = new Set(["finalizado", "cancelado", "no ejecutado", "facturado"]);

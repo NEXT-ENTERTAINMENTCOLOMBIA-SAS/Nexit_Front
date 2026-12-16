@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useLiveRefresh } from "@/lib/use-live-refresh";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, FolderOpen, LayoutGrid, Pencil, Rows3 } from "lucide-react";
 import {
@@ -27,11 +27,13 @@ import { useAuthStore } from "@/store/auth-store";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { usePageToolbarStore } from "@/store/page-toolbar-store";
 import { useProvidersStore } from "@/store/providers-store";
-import { readFilterState, writeFilterState } from "@/lib/use-filter-state";
+import { readFilterState, writeFilterState } from "@/hooks/use-filter-state";
 import type { SearchSuggestion } from "@/store/page-toolbar-store";
-import { useGridColumns } from "@/lib/use-grid-columns";
+import { useGridColumns } from "@/hooks/use-grid-columns";
 import { useUiStore } from "@/store/ui-store";
 import { proveedoresApi } from "@/services/api/proveedores-service";
+import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
+import { esConflictoDeEdicion } from "@/lib/concurrency";
 import { proveedorAdjuntosApi } from "@/services/api/proveedor-adjuntos-service";
 import type { PendingAttachment } from "@/components/ui/EntityAttachments";
 import type { Proveedor, ProveedorInput } from "@/types/api";
@@ -107,7 +109,7 @@ export default function ProveedoresPage() {
 
   // Autoguardado de filtros (Alicia 2026-09-07): restaura lo que había
   // quedado filtrado/buscado la última vez en esta pantalla, en esta misma
-  // sesión del navegador (ver src/lib/use-filter-state.ts). Incluye
+  // sesión del navegador (ver src/hooks/use-filter-state.ts). Incluye
   // "Mis proveedores" -- si ya no aplica (0 favoritos) el efecto de arriba
   // que lo apaga automáticamente sigue funcionando igual.
   useEffect(() => {
@@ -159,6 +161,13 @@ export default function ProveedoresPage() {
     window.addEventListener("nexit:search", onGlobalSearch);
     return () => window.removeEventListener("nexit:search", onGlobalSearch);
   }, []);
+
+  // Refleja en la barra superior lo que esta pantalla está filtrando de verdad (búsqueda restaurada
+  // de la visita anterior, o borrada desde el chip de filtros), para que el campo y la lista no
+  // muestren cosas distintas.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("nexit:search-value", { detail: search }));
+  }, [search]);
 
   useEffect(() => {
     setToolbar({
@@ -278,10 +287,41 @@ export default function ProveedoresPage() {
     setFiltEstado("");
   }
 
+  // Edición simultánea (ver lib/concurrency.ts): lo que la persona intentó guardar queda acá mientras decide.
+  const [conflicto, setConflicto] = useState<ProveedorInput | null>(null);
+  const [resolviendoConflicto, setResolviendoConflicto] = useState(false);
+
+  async function verCambiosConflicto() {
+    const id = editing?.id;
+    setConflicto(null);
+    setFormOpen(false);
+    setEditing(null);
+    await refresh();
+    if (id) setDetailId(id);
+  }
+
+  async function guardarIgualConflicto() {
+    if (!editing || !conflicto) return;
+    setResolviendoConflicto(true);
+    try {
+      const actual = await proveedoresApi.getById(editing.id);
+      await updateProvider(editing.id, { ...conflicto, version: actual.version });
+      pushToast("Proveedor actualizado", "success");
+      setConflicto(null);
+      setFormOpen(false);
+      setEditing(null);
+      await refresh();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "No se pudo guardar el proveedor", "danger");
+    } finally {
+      setResolviendoConflicto(false);
+    }
+  }
+
   async function handleSave(input: ProveedorInput) {
     try {
       if (editing) {
-        await updateProvider(editing.id, input);
+        await updateProvider(editing.id, { ...input, version: editing.version });
         pushToast("Proveedor actualizado", "success");
         setFormOpen(false);
         setEditing(null);
@@ -303,6 +343,11 @@ export default function ProveedoresPage() {
         setEditing(creado);
       }
     } catch (err) {
+      // Otra persona guardó este registro mientras estaba abierto: se avisa en vez de pisarlo.
+      if (editing && esConflictoDeEdicion(err)) {
+        setConflicto(input);
+        return;
+      }
       pushToast(err instanceof Error ? err.message : "No se pudo guardar el proveedor", "danger");
     }
   }
@@ -475,7 +520,7 @@ export default function ProveedoresPage() {
                       <Td>
                         <div className="flex items-center gap-2.5">
                           <Avatar nombre={p.nombre} size="sm" />
-                          <span className="font-medium">{p.nombre}</span>
+                          <span className="block max-w-[280px] truncate font-medium" title={p.nombre}>{p.nombre}</span>
                         </div>
                       </Td>
                       <Td className="text-text-2">{categoriaNombre || "—"}</Td>
@@ -527,6 +572,15 @@ export default function ProveedoresPage() {
         </div>
       )}
 
+      <ConflictoEdicionDialog
+        open={!!conflicto}
+        entidad="proveedor"
+        nombre={editing?.nombre}
+        loading={resolviendoConflicto}
+        onVerCambios={() => void verCambiosConflicto()}
+        onGuardarIgual={() => void guardarIgualConflicto()}
+        onClose={() => setConflicto(null)}
+      />
       <ProviderFormModal
         open={formOpen}
         onClose={() => {

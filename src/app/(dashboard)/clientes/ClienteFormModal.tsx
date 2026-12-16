@@ -11,7 +11,7 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { montoANumero, numeroAMonto } from "@/lib/money";
 import { CLIENTE_ESTADOS } from "@/lib/constants";
 import { parseCSVFirstRow } from "@/lib/csv";
-import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/lib/use-form-draft";
+import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/hooks/use-form-draft";
 import { clienteAdjuntosApi } from "@/services/api/cliente-adjuntos-service";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useUiStore } from "@/store/ui-store";
@@ -66,7 +66,7 @@ export function ClienteFormModal({
   onClose,
   onSave,
   onDelete,
-  editing,
+  editing: editingProp,
   pendingAdjuntos,
   onPendingAdjuntosChange,
 }: {
@@ -84,6 +84,11 @@ export function ClienteFormModal({
   pendingAdjuntos: PendingAttachment[];
   onPendingAdjuntosChange: (next: PendingAttachment[]) => void;
 }) {
+  // Mientras el panel se cierra (la animación dura un momento) se sigue mostrando el registro que se
+  // estaba editando: antes, al guardar, el título y los botones cambiaban a "nuevo" durante el cierre.
+  const [ultimoEditing, setUltimoEditing] = useState<Cliente | null>(editingProp);
+  if (open && ultimoEditing !== editingProp) setUltimoEditing(editingProp);
+  const editing = open ? editingProp : ultimoEditing;
   const { paises, regionesPorPais, ciudadesPorRegion, fetchBase, fetchRegiones, fetchCiudades } = useCatalogosStore();
   const pushToast = useUiStore((s) => s.pushToast);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -129,7 +134,7 @@ export function ClienteFormModal({
     // vez del formulario en blanco/original.
     const draft = readFormDraft<FormState>(draftKey);
     if (draft && JSON.stringify(draft) !== JSON.stringify(base)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restaurando un borrador guardado, no una sincronización derivable sin efecto
+       
       setForm(draft);
       pushToast("Recuperamos un borrador sin guardar de este formulario.", "info");
     } else {
@@ -151,6 +156,13 @@ export function ClienteFormModal({
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+    // Al corregir un campo se quita su aviso de error (antes seguía en rojo hasta volver a guardar).
+    setErrors((e) => {
+      if (!(key in e)) return e;
+      const { [key as string]: _quitado, ...resto } = e;
+      void _quitado;
+      return resto;
+    });
   }
 
   function handlePaisChange(paisId: string) {
@@ -274,8 +286,9 @@ export function ClienteFormModal({
       valorReferenciaMonto: montoANumero(form.valorMonto),
       moneda: form.moneda,
       notas: form.notas.trim() || null,
-      telefonos: form.telefonos.filter((t) => t.telefono.trim()),
-      emails: form.emails.filter((e) => e.email.trim()),
+      // Lo que quedó escrito sin pulsar "Agregar" también se guarda (antes se perdía sin aviso).
+      telefonos: [...form.telefonos, ...(telDraft.trim() ? [{ telefono: telDraft.trim(), etiqueta: "" }] : [])].filter((t) => t.telefono.trim()),
+      emails: [...form.emails, ...(emailDraft.trim() ? [{ email: emailDraft.trim(), etiqueta: "" }] : [])].filter((e) => e.email.trim()),
     };
     clearFormDraft(draftKey);
     onSave(input);
@@ -486,7 +499,7 @@ export function ClienteFormModal({
         <FormDrawerSection number="04" title="Qué recordar">
           <Field
             label="Valor de referencia"
-            hint={!form.valorMonto && form.valorReferencia ? <span className="mt-1 block text-xs text-text-3">`Valor anterior escrito a mano: “${form.valorReferencia}”. Escríbelo aquí como número.`</span> : undefined}
+            hint={!form.valorMonto && form.valorReferencia ? <span className="mt-1 block text-xs text-text-3">Valor anterior escrito a mano: “{form.valorReferencia}”. Escríbelo aquí como número.</span> : undefined}
           >
             <MoneyInput valor={form.valorMonto} moneda={form.moneda} onChange={(v, m) => setForm((f) => ({ ...f, valorMonto: v, moneda: m }))} />
           </Field>

@@ -13,8 +13,9 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const PUBLIC_PATHS = new Set(["/login"]);
 
-/** Mismo destino que usan login/page.tsx (goToDashboard) y el "/" actual (RootPage). */
-const DEFAULT_AUTHENTICATED_PATH = "/proveedores";
+/** Mismo destino por defecto que last-section.ts (Clientes). El proxy no ve localStorage, así que no puede
+ *  saber la última sección visitada; antes mandaba a Proveedores y no coincidía con el resto de la app. */
+const DEFAULT_AUTHENTICATED_PATH = "/clientes";
 const LOGIN_PATH = "/login";
 
 /**

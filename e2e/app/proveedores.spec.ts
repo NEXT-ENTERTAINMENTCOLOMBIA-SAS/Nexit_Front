@@ -1,0 +1,72 @@
+import { test, expect, elegir, aviso } from "../support/fixtures";
+
+test.describe("Proveedores", () => {
+  test("lista, cifras y filtro por categoría", async ({ page, entrarComo }) => {
+    await entrarComo("miembro", "/proveedores");
+    await expect(page.getByText("Total de proveedores").locator("..")).toContainText("2");
+    await elegir(page, "Todas las categorías", "Sonido");
+    await expect(page.getByText("Sonido Total").first()).toBeVisible();
+    await expect(page.getByText("Catering La Mesa")).toHaveCount(0);
+    await page.getByRole("button", { name: "Tabla" }).click();
+    await expect(page.getByRole("table")).toContainText("Sonido Total");
+  });
+
+  test("crear: pide nombre, categoría y país, y luego lo guarda", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/proveedores");
+    await page.getByRole("button", { name: "Nuevo proveedor" }).last().click();
+    const formulario = page.getByRole("dialog").filter({ hasText: "Registrar proveedor" });
+    await formulario.getByRole("button", { name: "Registrar proveedor" }).click();
+    await expect(formulario.locator('[aria-invalid="true"], .text-red').first()).toBeVisible();
+    await formulario.getByPlaceholder("Ej. Flash Studios").fill("Luces del Valle");
+    await elegir(page, "Seleccionar…", "Sonido");
+    await elegir(page, "Seleccionar…", "Colombia");
+    await formulario.getByRole("button", { name: "4 de 5" }).click();
+    await formulario.getByRole("button", { name: "Registrar proveedor" }).click();
+    await expect(aviso(page, "Proveedor agregado")).toBeVisible();
+    expect(api.datos.proveedores.find((p) => p.nombre === "Luces del Valle")).toMatchObject({ categoriaId: "cat-sonido", paisId: "pais-co", score: 4 });
+  });
+
+  test("teléfono y correo sin pulsar Agregar se guardan; el costo anterior se lee bien", async ({ page, entrarComo, api }) => {
+    Object.assign(api.datos.proveedores.find((p) => p.id === "prov-catering")!, { costoReferencia: "Depende del menú", costoReferenciaValor: null });
+    await entrarComo("miembro", "/proveedores");
+    await page.getByRole("button", { name: "Editar Catering La Mesa", exact: true }).click();
+    const formulario = page.getByRole("dialog").filter({ hasText: "Editar proveedor" }).last();
+    await expect(formulario.getByText("Valor anterior escrito a mano: “Depende del menú”. Escríbelo aquí como número.")).toBeVisible();
+    await expect(formulario).not.toContainText("${");
+    await formulario.getByPlaceholder("+57 300 000 0000").fill("3001112233");
+    await formulario.getByPlaceholder("nombre@empresa.com").fill("ventas@lamesa.example.com");
+    await formulario.getByRole("button", { name: /Guardar/ }).click();
+    await expect(aviso(page, "Proveedor actualizado")).toBeVisible();
+    expect(api.datos.proveedores.find((p) => p.id === "prov-catering")).toMatchObject({
+      telefonos: [{ telefono: "3001112233" }],
+      emails: [{ email: "ventas@lamesa.example.com" }],
+    });
+  });
+
+  test("detalle: marcar que trabajo con él y editar la valoración", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/proveedores");
+    await page.getByText("Catering La Mesa").first().click();
+    const detalle = page.getByRole("dialog").filter({ hasText: "Catering La Mesa" }).first();
+    await detalle.getByRole("button", { name: "Estoy trabajando con este proveedor" }).click();
+    await expect(detalle.getByRole("button", { name: "Ya no trabajo con este proveedor" })).toBeVisible();
+    expect(api.datos.colaboradores.has("prov-catering")).toBe(true);
+    await detalle.getByRole("button", { name: "Editar proveedor" }).click();
+    const formulario = page.getByRole("dialog").filter({ hasText: "Editar proveedor" }).last();
+    await formulario.getByRole("button", { name: "5 de 5" }).click();
+    await formulario.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(aviso(page, "Proveedor actualizado")).toBeVisible();
+    expect(api.datos.proveedores.find((p) => p.id === "prov-catering")).toMatchObject({ score: 5, version: 2 });
+  });
+
+  test("conflicto de edición en proveedores", async ({ page, entrarComo, api }) => {
+    await entrarComo("admin", "/proveedores");
+    await page.getByRole("button", { name: "Editar Sonido Total", exact: true }).click();
+    api.editarPorOtraPersona("proveedores", "prov-sonido", { score: 2 });
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Alguien más editó este registro")).toBeVisible();
+    await page.getByRole("button", { name: "Ver los cambios" }).click();
+    await expect(page.getByRole("dialog", { name: "Alguien más editó este registro" })).toHaveCount(0);
+    // Queda abierto el detalle con lo que guardó la otra persona.
+    await expect(page.getByRole("dialog").filter({ hasText: "2/5" })).toBeVisible();
+  });
+});

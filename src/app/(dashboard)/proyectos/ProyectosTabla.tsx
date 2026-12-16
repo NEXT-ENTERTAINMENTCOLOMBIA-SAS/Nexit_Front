@@ -46,7 +46,9 @@ export function ProyectosTabla({
           const st = statusColor(PROJECT_STATUS_COLORS, estadoNombre);
           return (
             <Tr key={p.id} onClick={() => onOpen(p)}>
-              <Td className="font-medium">{p.nombre || "(Sin nombre)"}</Td>
+              <Td className="font-medium">
+                <span className="block max-w-[280px] truncate" title={p.nombre}>{p.nombre || "(Sin nombre)"}</span>
+              </Td>
               <Td className="text-text-2">{clienteNombre(p.clienteId) || "Sin cliente"}</Td>
               <Td className="text-text-2">{fmtDateShort(p.fechaEvento?.slice(0, 10)) || "—"}</Td>
               <Td>

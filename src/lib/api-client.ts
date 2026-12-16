@@ -62,7 +62,17 @@ function toApiError(status: number, body: ErrorBody | null): ApiError {
     const firstMessage = firstField ? body.errors[firstField]?.[0] : undefined;
     return new ApiError(status, firstMessage ?? body.title ?? "Los datos enviados no son válidos.", body.traceId, body.errors);
   }
-  return new ApiError(status, body?.message ?? "Ocurrió un error inesperado. Intenta de nuevo.", body?.traceId, undefined, body?.codigo);
+  return new ApiError(status, body?.message ?? mensajePorEstado(status), body?.traceId, undefined, body?.codigo);
+}
+
+/** Cuando el back no manda mensaje (p. ej. un 403 de una política de ASP.NET llega con el cuerpo
+ *  vacío), se explica según el código en vez del genérico "error inesperado". */
+function mensajePorEstado(status: number): string {
+  if (status === 401) return "Tu sesión venció. Vuelve a iniciar sesión.";
+  if (status === 403) return "No tienes permiso para hacer esto. Si lo necesitas, pídeselo a un administrador.";
+  if (status === 404) return "No se encontró lo que buscabas. Puede que alguien lo haya eliminado.";
+  if (status === 429) return "Demasiadas solicitudes seguidas. Espera un momento y vuelve a intentar.";
+  return "Ocurrió un error inesperado. Intenta de nuevo.";
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

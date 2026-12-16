@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useLiveRefresh } from "@/lib/use-live-refresh";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Building2, LayoutGrid, Pencil, Rows3 } from "lucide-react";
 import {
@@ -18,15 +18,19 @@ import {
   type FilterChip,
 } from "@/components/ui/primitives";
 import { DeleteOrRequestButton } from "@/components/ui/DeleteAction";
+import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
+import { esConflictoDeEdicion } from "@/lib/concurrency";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ApiError } from "@/lib/api-client";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { RowAction, Table, Td, Th, Thead, Tr } from "@/components/ui/Table";
-import { CLIENTE_ESTADOS, CLIENT_STATUS_COLORS, statusColor } from "@/lib/constants";
+import { CLIENTE_ESTADOS, CLIENT_STATUS_COLORS, ESTADOS_PROYECTO_TERMINALES, statusColor } from "@/lib/constants";
 import { useAuthStore } from "@/store/auth-store";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useClientesStore } from "@/store/clientes-store";
-import { readFilterState, writeFilterState } from "@/lib/use-filter-state";
+import { readFilterState, writeFilterState } from "@/hooks/use-filter-state";
 import type { SearchSuggestion } from "@/store/page-toolbar-store";
-import { useGridColumns } from "@/lib/use-grid-columns";
+import { useGridColumns } from "@/hooks/use-grid-columns";
 import { useProjectsStore } from "@/store/projects-store";
 import { usuariosApi } from "@/services/api/usuarios-service";
 import { usePageToolbarStore } from "@/store/page-toolbar-store";
@@ -43,7 +47,7 @@ import styles from "@/styles/dashboard.module.css";
 export default function ClientesPage() {
   const { items: clientes, loading, error, fetchAll, refresh, addCliente, updateCliente, removeCliente } = useClientesStore();
   const { items: proyectos, fetchAll: fetchProyectos } = useProjectsStore();
-  const { paises, regionesPorPais, ciudadesPorRegion, fetchBase, fetchRegiones, fetchCiudades } = useCatalogosStore();
+  const { paises, regionesPorPais, ciudadesPorRegion, estadosProyecto, fetchBase, fetchRegiones, fetchCiudades } = useCatalogosStore();
   const pushToast = useUiStore((s) => s.pushToast);
   const authUser = useAuthStore((s) => s.user);
   const setToolbar = usePageToolbarStore((s) => s.setToolbar);
@@ -103,7 +107,7 @@ export default function ClientesPage() {
 
   // Autoguardado de filtros (Alicia 2026-09-07): restaura lo que había
   // quedado filtrado/buscado la última vez en esta pantalla, en esta misma
-  // sesión del navegador (ver src/lib/use-filter-state.ts).
+  // sesión del navegador (ver src/hooks/use-filter-state.ts).
   useEffect(() => {
     const saved = readFilterState<{
       search: string;
@@ -143,6 +147,13 @@ export default function ClientesPage() {
     window.addEventListener("nexit:search", onGlobalSearch);
     return () => window.removeEventListener("nexit:search", onGlobalSearch);
   }, []);
+
+  // Refleja en la barra superior lo que esta pantalla está filtrando de verdad (búsqueda restaurada
+  // de la visita anterior, o borrada desde el chip de filtros), para que el campo y la lista no
+  // muestren cosas distintas.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("nexit:search-value", { detail: search }));
+  }, [search]);
 
   useEffect(() => {
     setToolbar({
@@ -253,10 +264,15 @@ export default function ClientesPage() {
     const total = clientes.length;
     const activos = clientes.filter((c) => c.estado === "Activo").length;
     const prospectos = clientes.filter((c) => c.estado === "Prospecto").length;
-    const clienteIdsConProyecto = new Set(proyectos.filter((p) => p.clienteId).map((p) => p.clienteId));
+    // "Activo" = que no esté cerrado. Antes contaba cualquier proyecto (incluso Finalizado o Cancelado);
+    // misma lista de estados terminales que usa el backend (EstadosProyectoTerminales.cs).
+    const estadosCerrados = new Set(estadosProyecto.filter((e) => ESTADOS_PROYECTO_TERMINALES.has(e.nombre.trim().toLowerCase())).map((e) => e.id));
+    const clienteIdsConProyecto = new Set(
+      proyectos.filter((p) => p.clienteId && !(p.estadoId && estadosCerrados.has(p.estadoId))).map((p) => p.clienteId),
+    );
     const conProyectoActivo = clientes.filter((c) => clienteIdsConProyecto.has(c.id)).length;
     return { total, activos, prospectos, conProyectoActivo };
-  }, [clientes, proyectos]);
+  }, [clientes, proyectos, estadosProyecto]);
 
   const proyectoSeleccionado = filtProyecto ? proyectos.find((p) => p.id === filtProyecto) : undefined;
 
@@ -284,10 +300,41 @@ export default function ClientesPage() {
     setFiltPm("");
   }
 
+  // Edición simultánea (ver lib/concurrency.ts): lo que la persona intentó guardar queda acá mientras decide.
+  const [conflicto, setConflicto] = useState<ClienteInput | null>(null);
+  const [resolviendoConflicto, setResolviendoConflicto] = useState(false);
+
+  async function verCambiosConflicto() {
+    const id = editing?.id;
+    setConflicto(null);
+    setFormOpen(false);
+    setEditing(null);
+    await refresh();
+    if (id) setDetailId(id);
+  }
+
+  async function guardarIgualConflicto() {
+    if (!editing || !conflicto) return;
+    setResolviendoConflicto(true);
+    try {
+      const actual = await clientesApi.getById(editing.id);
+      await updateCliente(editing.id, { ...conflicto, version: actual.version });
+      pushToast("Cliente actualizado", "success");
+      setConflicto(null);
+      setFormOpen(false);
+      setEditing(null);
+      await refresh();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "No se pudo guardar el cliente", "danger");
+    } finally {
+      setResolviendoConflicto(false);
+    }
+  }
+
   async function handleSave(input: ClienteInput) {
     try {
       if (editing) {
-        await updateCliente(editing.id, input);
+        await updateCliente(editing.id, { ...input, version: editing.version });
         pushToast("Cliente actualizado", "success");
         setFormOpen(false);
         setEditing(null);
@@ -314,6 +361,11 @@ export default function ClientesPage() {
         setEditing(creado);
       }
     } catch (err) {
+      // Otra persona guardó este registro mientras estaba abierto: se avisa en vez de pisarlo.
+      if (editing && esConflictoDeEdicion(err)) {
+        setConflicto(input);
+        return;
+      }
       pushToast(err instanceof Error ? err.message : "No se pudo guardar el cliente", "danger");
     }
   }
@@ -329,7 +381,37 @@ export default function ClientesPage() {
       setEditing(null);
       pushToast("Cliente eliminado", "success");
     } catch (err) {
+      // El backend no deja eliminar un cliente que tiene proyectos (se perderían sus vínculos): en vez
+      // de solo mostrar el error, se ofrece la salida razonable, marcarlo como Inactivo.
+      if (err instanceof ApiError && err.statusCode === 409 && /proyecto/i.test(err.message)) {
+        setNoEliminable({ id, mensaje: err.message });
+        return;
+      }
       pushToast(err instanceof Error ? err.message : "No se pudo eliminar el cliente", "danger");
+    }
+  }
+
+  const [noEliminable, setNoEliminable] = useState<{ id: string; mensaje: string } | null>(null);
+  const [marcandoInactivo, setMarcandoInactivo] = useState(false);
+
+  async function marcarInactivo() {
+    const cliente = noEliminable && clientes.find((c) => c.id === noEliminable.id);
+    if (!cliente) return setNoEliminable(null);
+    setMarcandoInactivo(true);
+    try {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...datos } = cliente;
+      void _id;
+      void _c;
+      void _u;
+      await updateCliente(cliente.id, { ...datos, estado: "Inactivo" });
+      pushToast(`“${cliente.nombre}” quedó como Inactivo`, "success");
+      setNoEliminable(null);
+      setFormOpen(false);
+      setEditing(null);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "No se pudo marcar como Inactivo", "danger");
+    } finally {
+      setMarcandoInactivo(false);
     }
   }
 
@@ -455,7 +537,7 @@ export default function ClientesPage() {
                     <Td>
                       <div className="flex items-center gap-2.5">
                         <Avatar nombre={c.nombre} size="sm" />
-                        <span className="font-medium">{c.nombre}</span>
+                        <span className="block max-w-[280px] truncate font-medium" title={c.nombre}>{c.nombre}</span>
                       </div>
                     </Td>
                     <Td className="text-text-2">{c.sector || "—"}</Td>
@@ -499,6 +581,26 @@ export default function ClientesPage() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={!!noEliminable}
+        title="Este cliente no se puede eliminar"
+        confirmLabel="Marcar como Inactivo"
+        tone="neutral"
+        loading={marcandoInactivo}
+        onConfirm={() => void marcarInactivo()}
+        onClose={() => setNoEliminable(null)}
+      >
+        {noEliminable?.mensaje}
+      </ConfirmDialog>
+      <ConflictoEdicionDialog
+        open={!!conflicto}
+        entidad="cliente"
+        nombre={editing?.nombre}
+        loading={resolviendoConflicto}
+        onVerCambios={() => void verCambiosConflicto()}
+        onGuardarIgual={() => void guardarIgualConflicto()}
+        onClose={() => setConflicto(null)}
+      />
       <ClienteFormModal
         open={formOpen}
         onClose={() => {
