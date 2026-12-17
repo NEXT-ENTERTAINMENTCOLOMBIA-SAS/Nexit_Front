@@ -1,7 +1,7 @@
 import { test, expect, elegir, aviso } from "../support/fixtures";
 
 test.describe("Proyectos", () => {
-  test("cifras que filtran y vistas de tarjetas, tabla y tablero", async ({ page, entrarComo }) => {
+  test("cifras que filtran y vistas de tabla y tablero (sin Tarjetas ni Vistas)", async ({ page, entrarComo }) => {
     await entrarComo("miembro", "/proyectos");
     await expect(page.getByText("Total de proyectos").locator("..")).toContainText("2");
     await page.getByRole("button", { name: "Filtrar proyectos sin proveedor" }).click();
@@ -10,8 +10,12 @@ test.describe("Proyectos", () => {
     await page.getByRole("button", { name: "Ver todos los proyectos" }).click();
     await expect(page.getByText("Lanzamiento Vitalis 2027").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Tabla" }).click();
+    await expect(page.getByRole("button", { name: "Tarjetas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Vistas" })).toHaveCount(0);
+    // La tabla es la vista por defecto, con la columna «Project Manager» (antes «Ejecutivo»).
     await expect(page.getByRole("table")).toContainText("Lanzamiento Vitalis 2027");
+    await expect(page.getByRole("columnheader", { name: "Project Manager" })).toBeVisible();
+    await page.getByRole("button", { name: "Tabla" }).click();
     await page.getByRole("button", { name: "Tablero" }).click();
     const tablero = page.getByRole("list", { name: "Tablero de proyectos por estado" });
     await expect(tablero).toContainText("Propuesta enviada");
@@ -130,5 +134,78 @@ test.describe("Proyectos", () => {
     await page.getByRole("button", { name: "Seguir editando" }).click();
     await expect(page.getByRole("dialog", { name: "Alguien más editó este registro" })).toHaveCount(0);
     await expect(page.getByRole("dialog").filter({ hasText: "Editar proyecto" }).last()).toBeVisible();
+  });
+
+  test("tabla: cambiar el estado desde la fila, con números, y deshacer", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/proyectos");
+    const fila = page.getByRole("row", { name: "Feria Café Andino" });
+    await fila.getByRole("button", { name: /Estado: Planeación interna/ }).click();
+    const menu = page.locator("[data-menu-rapido]");
+    await expect(menu).toContainText("Cambiar estado de 1 proyecto");
+    // Los estados salen del catálogo, en orden: el 3 es «En curso».
+    await page.keyboard.press("3");
+    await expect(aviso(page, "«Feria Café Andino» pasó a En curso")).toBeVisible();
+    expect(api.datos.proyectos.find((p) => p.id === "proy-feria")?.estadoId).toBe("est-curso");
+    await page.getByRole("button", { name: /Deshacer/ }).click();
+    await expect(aviso(page, "Cambio deshecho")).toBeVisible();
+    expect(api.datos.proyectos.find((p) => p.id === "proy-feria")?.estadoId).toBe("est-plan");
+  });
+
+  test("tabla con teclado: J/K, S y Enter", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/proyectos");
+    await expect(page.getByRole("table")).toContainText("Feria Café Andino");
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.keyboard.press("j");
+    await page.keyboard.press("k");
+    const activa = page.locator("tbody tr[tabindex='0']");
+    const nombre = (await activa.getAttribute("aria-label")) ?? "";
+    await page.keyboard.press("s");
+    await expect(page.locator("[data-menu-rapido]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-menu-rapido]")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog").filter({ hasText: "Fechas y ubicación" })).toContainText(nombre);
+    void api;
+  });
+
+  test("tabla: seleccionar varios y asignar Project Manager y proveedor a todos (admin)", async ({ page, entrarComo, api }) => {
+    await entrarComo("admin", "/proyectos");
+    await page.getByRole("checkbox", { name: "Seleccionar todos los de esta página" }).check();
+    const barra = page.getByRole("toolbar", { name: "2 seleccionados" });
+    await expect(barra).toBeVisible();
+    await barra.getByRole("button", { name: /Project Manager/ }).click();
+    const menu = page.locator("[data-menu-rapido]");
+    await expect(menu).toContainText("Asignar Project Manager a 2 proyectos");
+    await menu.getByRole("textbox").fill("Mia");
+    await menu.getByRole("textbox").press("Enter");
+    await expect(aviso(page, "Mia Miembro quedó como Project Manager de 2 proyectos")).toBeVisible();
+    expect(api.datos.proyectos.every((p) => p.gerenteId === "44444444-4444-4444-4444-444444444444")).toBe(true);
+
+    await page.getByRole("checkbox", { name: "Seleccionar todos los de esta página" }).check();
+    await page.getByRole("toolbar").getByRole("button", { name: /Proveedor/ }).click();
+    await page.locator("[data-menu-rapido]").getByRole("button", { name: /Catering La Mesa/ }).click();
+    await expect(aviso(page, "Catering La Mesa quedó en 2 proyectos")).toBeVisible();
+    expect(api.datos.proyectos.every((p) => (p.proveedorIds as string[]).includes("prov-catering"))).toBe(true);
+  });
+
+  test("un miembro no ve cómo asignar Project Manager en la tabla", async ({ page, entrarComo }) => {
+    await entrarComo("miembro", "/proyectos");
+    await expect(page.getByRole("table")).toContainText("Feria Café Andino");
+    await expect(page.getByRole("button", { name: "Asignar Project Manager" })).toHaveCount(0);
+  });
+
+  test("tablero: «Mover a…» sin arrastrar (botón y tecla M)", async ({ page, entrarComo, api }) => {
+    await entrarComo("admin", "/proyectos");
+    await page.getByRole("button", { name: "Tablero" }).click();
+    await page.getByRole("button", { name: "Mover «Feria Café Andino» a otro estado" }).click();
+    await page.locator("[data-menu-rapido]").getByRole("button", { name: /En curso/ }).click();
+    await expect.poll(() => api.datos.proyectos.find((p) => p.id === "proy-feria")?.estadoId).toBe("est-curso");
+    await expect(aviso(page, "«Feria Café Andino» pasó a En curso")).toBeVisible();
+
+    const tarjeta = page.getByRole("list", { name: "Tablero de proyectos por estado" }).locator("article", { hasText: "Lanzamiento Vitalis 2027" });
+    await tarjeta.focus();
+    await page.keyboard.press("m");
+    await page.keyboard.press("1");
+    await expect.poll(() => api.datos.proyectos.find((p) => p.id === "proy-lanzamiento")?.estadoId).toBe("est-plan");
   });
 });

@@ -8,13 +8,14 @@ export interface FiltrosProyecto {
   tipo: string;
   pmId: string;
   alerta: AlertaProyecto | "";
-  vista: "cards" | "table" | "board";
+  /** Desde 2026-12-17 solo Tabla y Tablero (Tarjetas salió del selector). */
+  vista: "table" | "board";
 }
 
-export const FILTROS_VACIOS: FiltrosProyecto = { search: "", estadoId: "", clienteId: "", tipo: "", pmId: "", alerta: "", vista: "cards" };
+export const FILTROS_VACIOS: FiltrosProyecto = { search: "", estadoId: "", clienteId: "", tipo: "", pmId: "", alerta: "", vista: "table" };
 
 const ALERTAS: AlertaProyecto[] = ["sinPm", "sinProveedor", "proximos7", "proximos30"];
-const VISTAS: FiltrosProyecto["vista"][] = ["cards", "table", "board"];
+const VISTAS: FiltrosProyecto["vista"][] = ["table", "board"];
 
 /** Enlace → filtros (null si el enlace no trae ninguno de los parámetros de filtro). */
 export function filtrosDesdeUrl(params: URLSearchParams): Partial<FiltrosProyecto> | null {
@@ -31,12 +32,14 @@ export function filtrosDesdeUrl(params: URLSearchParams): Partial<FiltrosProyect
   if (pm) f.pmId = pm;
   const alerta = params.get("alerta") as AlertaProyecto | null;
   if (alerta && ALERTAS.includes(alerta)) f.alerta = alerta;
-  const vista = params.get("vista") as FiltrosProyecto["vista"] | null;
-  if (vista && VISTAS.includes(vista)) f.vista = vista;
+  const vista = params.get("vista");
+  // Enlaces viejos con ?vista=cards abren la tabla, que ahora es la vista por defecto.
+  if (vista === "cards") f.vista = "table";
+  else if (vista && VISTAS.includes(vista as FiltrosProyecto["vista"])) f.vista = vista as FiltrosProyecto["vista"];
   return Object.keys(f).length > 0 ? f : null;
 }
 
-/** Filtros → texto de enlace (solo lo que no está vacío; la vista por defecto "cards" tampoco se escribe). */
+/** Filtros → texto de enlace (solo lo que no está vacío; la vista por defecto "table" tampoco se escribe). */
 export function filtrosAUrl(f: FiltrosProyecto): string {
   const p = new URLSearchParams();
   if (f.search.trim()) p.set("q", f.search.trim());
@@ -45,6 +48,6 @@ export function filtrosAUrl(f: FiltrosProyecto): string {
   if (f.tipo) p.set("tipo", f.tipo);
   if (f.pmId) p.set("pm", f.pmId);
   if (f.alerta) p.set("alerta", f.alerta);
-  if (f.vista !== "cards") p.set("vista", f.vista);
+  if (f.vista !== "table") p.set("vista", f.vista);
   return p.toString();
 }

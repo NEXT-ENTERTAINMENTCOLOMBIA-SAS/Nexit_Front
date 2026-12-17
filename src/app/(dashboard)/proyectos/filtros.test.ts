@@ -11,6 +11,10 @@ describe("filtros de proyectos en el enlace", () => {
     expect(filtrosAUrl(FILTROS_VACIOS)).toBe("");
     expect(filtrosDesdeUrl(new URLSearchParams(""))).toBeNull();
   });
+  it("los enlaces viejos con la vista de tarjetas abren la tabla", () => {
+    expect(filtrosDesdeUrl(new URLSearchParams("vista=cards"))).toEqual({ vista: "table" });
+    expect(filtrosAUrl({ ...FILTROS_VACIOS, vista: "table" })).toBe("");
+  });
   it("ignora valores desconocidos", () => {
     expect(filtrosDesdeUrl(new URLSearchParams("alerta=hack&vista=otra"))).toBeNull();
   });

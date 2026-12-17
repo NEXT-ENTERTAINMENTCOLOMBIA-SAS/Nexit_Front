@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, FolderKanban, Kanban, LayoutGrid, Rows3 } from "lucide-react";
+import { AlertTriangle, FolderKanban, Kanban, Rows3 } from "lucide-react";
 import { ActiveFilters, Dropdown, EmptyState, Pagination, StatCard, TabButton, TabsShell, type FilterChip } from "@/components/ui/primitives";
-import { SavedViews } from "@/components/ui/SavedViews";
 import { SkeletonCards, SkeletonRows } from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/store/auth-store";
 import { usuariosApi } from "@/services/api/usuarios-service";
@@ -16,15 +15,15 @@ import { usePageToolbarStore, type SearchSuggestion } from "@/store/page-toolbar
 import { useUiStore } from "@/store/ui-store";
 import { useOpciones } from "@/store/config-store";
 import { readFilterState, writeFilterState } from "@/hooks/use-filter-state";
-import { useGridColumns } from "@/hooks/use-grid-columns";
 import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { proyectosApi } from "@/services/api/proyectos-service";
 import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
 import { esConflictoDeEdicion } from "@/lib/concurrency";
 import { proyectoAdjuntosApi } from "@/services/api/proyecto-adjuntos-service";
 import type { PendingAttachment } from "@/components/ui/EntityAttachments";
-import type { AlertaProyecto, Proyecto, ProyectoInput, ProyectosPagina } from "@/types/api";
-import { ProjectCard } from "./ProjectCard";
+import type { AlertaProyecto, Proyecto, ProyectoInput, ProyectosPagina, UsuarioEquipo } from "@/types/api";
+import { textos } from "@/lib/textos";
+import { useCambiosProyecto } from "./use-cambios-proyecto";
 import { ProjectFormModal } from "./ProjectFormModal";
 import { ProjectDetail } from "./ProjectDetail";
 import { ProyectosKanban } from "./ProyectosKanban";
@@ -35,15 +34,6 @@ import styles from "@/styles/dashboard.module.css";
 /** Tope de proyectos que baja el tablero (una sola consulta); si hay más, se avisa y se filtra. */
 const MAX_TABLERO = 200;
 const POR_PAGINA = [12, 24, 48, 100];
-
-/** Convierte un proyecto guardado en lo que espera la API al editar (para mover de estado sin tocar el resto). */
-function aInput(p: Proyecto, estadoId: string): ProyectoInput {
-  const { id: _id, createdAt: _c, updatedAt: _u, ...resto } = p;
-  void _id;
-  void _c;
-  void _u;
-  return { ...resto, estadoId };
-}
 
 export default function ProyectosPage() {
   const { addProject, updateProject, removeProject } = useProjectsStore();
@@ -71,7 +61,7 @@ export default function ProyectosPage() {
   const [pendingAdjuntos, setPendingAdjuntos] = useState<PendingAttachment[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [extra, setExtra] = useState<Proyecto | null>(null);
-  const { ref: cardsGridRef, columns: cardsGridColumns } = useGridColumns();
+  const [equipo, setEquipo] = useState<UsuarioEquipo[]>([]);
 
   const { search, estadoId, clienteId, tipo, pmId, alerta, vista } = filtros;
   const rows = useMemo(() => datos?.items ?? [], [datos]);
@@ -93,7 +83,7 @@ export default function ProyectosPage() {
     const delEnlace = filtrosDesdeUrl(new URLSearchParams(window.location.search));
     const guardado = delEnlace ? null : readFilterState<FiltrosProyecto>("proyectos-v2");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restaura filtros una sola vez al montar
-    setFiltros({ ...FILTROS_VACIOS, ...(guardado ?? {}), ...(delEnlace ?? {}), vista: delEnlace?.vista ?? "cards" });
+    setFiltros({ ...FILTROS_VACIOS, ...(guardado ?? {}), ...(delEnlace ?? {}), vista: delEnlace?.vista ?? (guardado?.vista === "board" ? "board" : "table") });
     setRestaurado(true);
   }, []);
 
@@ -173,6 +163,11 @@ export default function ProyectosPage() {
   }, [detailId, enPagina]);
   const detailProject = detailId ? (enPagina ?? (extra?.id === detailId ? extra : null)) : null;
 
+  // Personas que pueden ser Project Manager (mismo listado que el formulario).
+  useEffect(() => {
+    usuariosApi.equipo().then(setEquipo).catch(() => setEquipo([]));
+  }, []);
+
   // Nombres de los Project Managers.
   useEffect(() => {
     let vivo = true;
@@ -196,7 +191,7 @@ export default function ProyectosPage() {
   useEffect(() => {
     setToolbar({
       entidad: "proyectos",
-      searchPlaceholder: "Filtrar proyectos por nombre, cliente o ejecutivo…",
+      searchPlaceholder: "Filtrar proyectos por nombre, cliente o Project Manager…",
       puedeImportar: esAdmin,
       onExport: proyectosApi.exportar,
       onImport: proyectosApi.importar,
@@ -211,14 +206,14 @@ export default function ProyectosPage() {
       getSuggestions: (query) => {
         const q = query.toLowerCase();
         return rows
-          .filter((p) => p.nombre?.toLowerCase().includes(q) || ejecutivoDe(p).toLowerCase().includes(q))
+          .filter((p) => p.nombre?.toLowerCase().includes(q) || ejecutivoDe(p).toLowerCase().includes(q) || (pmNombre(p.gerenteId) ?? "").toLowerCase().includes(q))
           .slice(0, 8)
           .map((p): SearchSuggestion => ({ id: p.id, label: p.nombre, sublabel: [clienteNombre(p.clienteId), p.fechaEvento?.slice(0, 10)].filter(Boolean).join(" · ") || undefined }));
       },
       onSelectSuggestion: (s) => setDetailId(s.id),
     });
     return clearToolbar;
-  }, [rows, clienteNombre, clearToolbar, esAdmin, cargar, setToolbar]);
+  }, [rows, clienteNombre, pmNombre, clearToolbar, esAdmin, cargar, setToolbar]);
 
   const hayFiltros = Boolean(search || estadoId || clienteId || tipo || pmId || alerta);
   const chips: FilterChip[] = [
@@ -317,24 +312,24 @@ export default function ProyectosPage() {
     }
   }
 
-  // Tablero: mover una tarjeta de columna cambia el estado (se ve al instante y se revierte si el servidor lo rechaza).
-  async function mover(p: Proyecto, nuevoEstadoId: string) {
-    const antes = datos;
-    setDatos((d) => (d ? { ...d, items: d.items.map((x) => (x.id === p.id ? { ...x, estadoId: nuevoEstadoId } : x)) } : d));
-    try {
-      await proyectosApi.update(p.id, aInput(p, nuevoEstadoId));
-      pushToast(`“${p.nombre}” pasó a ${estadosProyecto.find((e) => e.id === nuevoEstadoId)?.nombre ?? "otro estado"}`, "success");
+  // Cambios sin abrir el registro (tabla, tablero): se ven al instante y quedan con «Deshacer».
+  const alTerminarCambio = useCallback(
+    (guardados: Proyecto[], huboFallos: boolean) => {
+      if (guardados.length) setDatos((d) => (d ? { ...d, items: d.items.map((x) => guardados.find((g) => g.id === x.id) ?? x) } : d));
+      // Se pide de nuevo en silencio: los conteos de arriba y los filtros pueden haber cambiado, y si algo
+      // falló (otra persona lo editó, por ejemplo) así se ve lo que quedó guardado de verdad.
+      void huboFallos;
       void cargar(true);
-    } catch (err) {
-      setDatos(antes);
-      if (esConflictoDeEdicion(err)) {
-        // El tablero tenía una versión vieja: se recarga para que se vea lo que guardó la otra persona.
-        pushToast(`Otra persona acaba de cambiar “${p.nombre}”. Se actualizó el tablero; vuelve a moverlo si hace falta.`, "info");
-        void cargar(true);
-        return;
-      }
-      pushToast(err instanceof Error ? err.message : "No se pudo cambiar el estado", "danger");
-    }
+    },
+    [cargar],
+  );
+  const cambiar = useCambiosProyecto(alTerminarCambio);
+
+  // Tablero: mover una tarjeta (arrastrando o con «Mover a…») cambia el estado.
+  function mover(p: Proyecto, nuevoEstadoId: string) {
+    setDatos((d) => (d ? { ...d, items: d.items.map((x) => (x.id === p.id ? { ...x, estadoId: nuevoEstadoId } : x)) } : d));
+    const nombre = estadosProyecto.find((e) => e.id === nuevoEstadoId)?.nombre ?? "otro estado";
+    void cambiar([p], () => ({ estadoId: nuevoEstadoId }), () => textos.proyectos.estadoCambiado(p.nombre, nombre));
   }
 
   function abrirEdicion(p: Proyecto) {
@@ -358,9 +353,8 @@ export default function ProyectosPage() {
         {/* flex-wrap: en el celular "Vistas" y las tres pestañas no caben en una línea y la página
             se salía de la pantalla a lo ancho. */}
         <div className="flex flex-wrap items-center gap-2">
-          <SavedViews<FiltrosProyecto> clave="proyectos" actual={filtros} hayFiltros={hayFiltros} onApply={(f) => { setFiltros({ ...FILTROS_VACIOS, ...f }); setPage(1); }} />
+          {/* 2026-12-17: solo Tabla y Tablero (Tarjetas y Vistas guardadas salieron del selector). */}
           <TabsShell>
-            <TabButton active={vista === "cards"} icon={LayoutGrid} onClick={() => set("vista", "cards")}>Tarjetas</TabButton>
             <TabButton active={vista === "table"} icon={Rows3} onClick={() => set("vista", "table")}>Tabla</TabButton>
             <TabButton active={vista === "board"} icon={Kanban} onClick={() => set("vista", "board")}>Tablero</TabButton>
           </TabsShell>
@@ -387,7 +381,7 @@ export default function ProyectosPage() {
       </div>
 
       {primeraCarga ? (
-        vista === "table" ? <SkeletonRows /> : <SkeletonCards columns={cardsGridColumns} />
+        vista === "table" ? <SkeletonRows /> : <SkeletonCards columns={4} />
       ) : error && !datos ? (
         <EmptyState icon={AlertTriangle} title={error} tone="danger" action={{ label: "Reintentar", onClick: () => void cargar() }} />
       ) : rows.length === 0 ? (
@@ -403,15 +397,22 @@ export default function ProyectosPage() {
           ) : (
             <div className="border-b border-border pb-3">{paginationBar}</div>
           )}
-          {vista === "cards" && (
-            <div ref={cardsGridRef} className={styles.cardsGrid} style={{ display: "grid", gap: 12, gridTemplateColumns: `repeat(${cardsGridColumns}, minmax(0, 1fr))`, opacity: cargando ? 0.6 : 1 }}>
-              {rows.map((p) => (
-                <ProjectCard key={p.id} project={p} onOpen={() => setDetailId(p.id)} onEdit={() => abrirEdicion(p)} />
-              ))}
-            </div>
-          )}
           {vista === "table" && (
-            <ProyectosTabla proyectos={rows} estados={estadosProyecto} clienteNombre={clienteNombre} onOpen={(p) => setDetailId(p.id)} onEdit={abrirEdicion} onDelete={handleDelete} />
+            <div style={{ opacity: cargando ? 0.6 : 1 }}>
+              <ProyectosTabla
+                proyectos={rows}
+                estados={estadosOrdenados}
+                clienteNombre={clienteNombre}
+                pmNombre={pmNombre}
+                proveedores={providers}
+                equipo={equipo}
+                puedeAsignarPm={esAdmin}
+                onOpen={(p) => setDetailId(p.id)}
+                onEdit={abrirEdicion}
+                onDelete={handleDelete}
+                onCambiar={cambiar}
+              />
+            </div>
           )}
           {vista === "board" && (
             <ProyectosKanban proyectos={rows} estados={estadosOrdenados} clienteNombre={clienteNombre} pmNombre={pmNombre} onOpen={(p) => setDetailId(p.id)} onMover={mover} />
