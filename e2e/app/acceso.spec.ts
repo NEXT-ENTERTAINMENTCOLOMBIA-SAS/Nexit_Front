@@ -40,8 +40,8 @@ test.describe("Acceso", () => {
     await expect(page.getByText(/Correo o contraseña/i)).toBeVisible();
     await page.getByPlaceholder("Tu contraseña").fill(CLAVE);
     await page.getByPlaceholder("Tu contraseña").press("Enter");
-    await expect(page).toHaveURL(/\/clientes$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gestión de clientes");
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Buenos días|Buenas tardes|Buenas noches), Sara\./);
   });
 
   test("con código: el incorrecto avisa y el correcto entra", async ({ page, api }) => {
@@ -58,7 +58,7 @@ test.describe("Acceso", () => {
     await expect(page.getByText(/venció o no es válido/i)).toBeVisible();
     await codigo.fill("123 456");
     await codigo.press("Enter");
-    await expect(page).toHaveURL(/\/clientes$/);
+    await expect(page).toHaveURL(/\/inicio$/);
   });
 
   test("recuperar contraseña: las dos deben coincidir y luego entra", async ({ page, api }) => {
@@ -76,7 +76,7 @@ test.describe("Acceso", () => {
     await expect(page.getByText(/no coinciden/i)).toBeVisible();
     await page.getByPlaceholder("Repite tu nueva contraseña", { exact: true }).fill("Nueva-Clave-2027!");
     await page.getByPlaceholder("Repite tu nueva contraseña", { exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/clientes$/);
+    await expect(page).toHaveURL(/\/inicio$/);
   });
 
   test("un invitado nuevo crea su contraseña, completa el perfil y entra", async ({ page, api }) => {
@@ -96,7 +96,7 @@ test.describe("Acceso", () => {
     await page.getByPlaceholder("Tu nombre").fill("Nora");
     await page.getByPlaceholder("Tu apellido").fill("Nueva");
     await page.getByPlaceholder("Tu apellido").press("Enter");
-    await expect(page).toHaveURL(/\/clientes$/);
+    await expect(page).toHaveURL(/\/inicio$/);
     expect(api.datos.usuarios.some((u) => u.nombre === "Nora" && u.apellido === "Nueva")).toBe(true);
     expect(api.datos.invitaciones.find((i) => i.id === "inv-nuevo")?.estado).toBe("Aceptada");
   });

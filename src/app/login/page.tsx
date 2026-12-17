@@ -15,7 +15,7 @@ import { supabase } from "@/lib/supabase-client";
 import { validatePassword } from "@/lib/password-policy";
 import { PASSWORD_SET_METADATA, confirmarContrasenaEnBackend, tieneContrasenaMarcada, guardarContrasena } from "@/lib/password-status";
 import { esDominioPermitido, mensajeDominioNoPermitido } from "@/lib/dominios-correo";
-import { getLastSection } from "@/lib/last-section";
+import { destinoAlEntrar } from "@/lib/last-section";
 import { normalizarCodigo, traducirErrorAuth } from "@/lib/auth-errors";
 import styles from "@/styles/login.module.css";
 
@@ -160,7 +160,7 @@ export default function LoginPage() {
     // Antes mandaba siempre a "/proveedores" -- ahora vuelve a la última
     // sección visitada (o Clientes, si es la primera vez). Ver
     // src/lib/last-section.ts.
-    router.replace(getLastSection());
+    router.replace(destinoAlEntrar());
   }
 
   /**

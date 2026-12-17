@@ -34,6 +34,14 @@ export function rememberSection(pathname: string) {
   }
 }
 
+/** Inicio es el «home» (2026-12-17): al entrar se ve primero lo pendiente de hoy. La última sección
+ *  visitada se sigue recordando, pero ya no decide a dónde se llega después de iniciar sesión. */
+export const INICIO = "/inicio";
+
+export function destinoAlEntrar(): string {
+  return INICIO;
+}
+
 export function getLastSection(): string {
   if (typeof window === "undefined") return DEFAULT_SECTION;
   try {

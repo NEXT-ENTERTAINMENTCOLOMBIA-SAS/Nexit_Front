@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck2, Settings, Truck, UserRoundCog, Users, type LucideIcon } from "lucide-react";
+import { Building2, CalendarCheck2, House, Settings, Truck, UserRoundCog, Users, type LucideIcon } from "lucide-react";
 
 /**
  * Navegación del dashboard -- una sola fuente de verdad compartida por el
@@ -9,6 +9,8 @@ import { Building2, CalendarCheck2, Settings, Truck, UserRoundCog, Users, type L
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
 export const NAV: NavItem[] = [
+  // 2026-12-17: «Inicio» primero (aprobado por Alicia y su equipo): lo pendiente de hoy al entrar.
+  { href: "/inicio", label: "Inicio", icon: House },
   { href: "/clientes", label: "Clientes", icon: Building2 },
   { href: "/proyectos", label: "Proyectos", icon: CalendarCheck2 },
   { href: "/proveedores", label: "Proveedores", icon: Truck },
@@ -22,8 +24,8 @@ export const NAV: NavItem[] = [
   { href: "/configuracion", label: "Configuración", icon: Settings },
 ];
 
-/** Los primeros 3 items van en la barra inferior de móvil; el resto (Project Managers,
- *  Usuarios, Configuración) se ve solo en la hoja "Más" -- mismo criterio que el
- *  <nav class="nx-mobile"> del mockup (Clientes / Proyectos / Proveedores / Más). */
-export const MOBILE_NAV_PRIMARY = NAV.slice(0, 3);
-export const MOBILE_NAV_MORE = NAV.slice(3);
+/** Los primeros 4 items van en la barra inferior de móvil (Inicio, Clientes, Proyectos, Proveedores);
+ *  el resto (Project Managers, Usuarios, Configuración) se ve solo en la hoja "Más". Antes eran 3: al
+ *  sumar Inicio se subió a 4 para que Proveedores no quedara escondido en "Más". */
+export const MOBILE_NAV_PRIMARY = NAV.slice(0, 4);
+export const MOBILE_NAV_MORE = NAV.slice(4);

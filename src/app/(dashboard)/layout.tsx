@@ -5,9 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConfigStore, useRolLabels } from "@/store/config-store";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, LogOut, Moon, Network, Plus, Search, Sun } from "lucide-react";
+import { ChevronLeft, ChevronRight, Keyboard, LogOut, Moon, Network, Plus, Search, Sun } from "lucide-react";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { useTheme } from "@/hooks/use-theme";
+import { useAtajosStore } from "@/hooks/use-atajos";
+import { textos } from "@/lib/textos";
 import { presenciaApi } from "@/services/api/presencia-service";
 import { useAuthStore } from "@/store/auth-store";
 import { usePageToolbarStore, type SearchSuggestion } from "@/store/page-toolbar-store";
@@ -28,6 +30,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const logout = useAuthStore((s) => s.logout);
   const toolbar = usePageToolbarStore((s) => s.config);
   const rolLabels = useRolLabels();
+  const atajosActivos = useAtajosStore((s) => s.activos);
+  const alternarAtajos = useAtajosStore((s) => s.alternar);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [railExpanded, setRailExpanded] = useState(false);
@@ -195,7 +199,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )}
       >
         <Link
-          href="/clientes"
+          href="/inicio"
           aria-label="Nexit"
           className={clsx("mb-9 flex items-center gap-2.5 overflow-hidden", railExpanded ? "px-1" : "justify-center")}
         >
@@ -266,6 +270,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
               <button
                 type="button"
+                onClick={alternarAtajos}
+                aria-pressed={atajosActivos}
+                aria-label={atajosActivos ? textos.atajos.activados : textos.atajos.desactivados}
+                title={`${atajosActivos ? textos.atajos.activados : textos.atajos.desactivados}. ${textos.atajos.ayuda}`}
+                className={clsx(
+                  "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[3px] transition-colors hover:bg-white/10 hover:text-white",
+                  atajosActivos ? "text-green" : "text-white/45",
+                )}
+              >
+                <Keyboard size={15} strokeWidth={1.8} />
+              </button>
+              <button
+                type="button"
                 onClick={async () => {
                   await logout();
                   router.replace("/login");
@@ -292,6 +309,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <div className="truncate px-2.5 pb-1.5 text-xs text-text-3">{user.email}</div>
                   <button
                     type="button"
+                    onClick={alternarAtajos}
+                    role="switch"
+                    aria-checked={atajosActivos}
+                    title={textos.atajos.ayuda}
+                    className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left text-[13px] text-text hover:bg-gray-light"
+                  >
+                    <Keyboard size={14} strokeWidth={2} />
+                    {atajosActivos ? textos.atajos.activados : textos.atajos.desactivados}
+                  </button>
+                  <button
+                    type="button"
                     onClick={async () => {
                       setMenuOpen(false);
                       await logout();
@@ -310,7 +338,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className={styles.mobileHeader}>
-        <Link href="/clientes" aria-label="Nexit" className="flex items-center gap-2.5">
+        <Link href="/inicio" aria-label="Nexit" className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[4px] bg-green text-text" aria-hidden>
             <Network size={16} strokeWidth={2.1} />
           </span>

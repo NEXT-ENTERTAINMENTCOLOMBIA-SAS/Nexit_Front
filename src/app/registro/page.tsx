@@ -9,7 +9,7 @@ import { Field, Input, PasswordInput } from "@/components/ui/form";
 import { inicialesPersona } from "@/lib/format";
 import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api-client";
-import { getLastSection } from "@/lib/last-section";
+import { destinoAlEntrar } from "@/lib/last-section";
 import { supabase } from "@/lib/supabase-client";
 import { traducirErrorAuth } from "@/lib/auth-errors";
 import { validatePassword } from "@/lib/password-policy";
@@ -76,7 +76,7 @@ export default function RegistroPage() {
       let vigente = true;
       void supabase.auth.getUser().then(({ data }) => {
         if (!vigente) return;
-        if (tieneContrasenaMarcada(data.user)) router.replace(getLastSection());
+        if (tieneContrasenaMarcada(data.user)) router.replace(destinoAlEntrar());
         else setPaso("contrasena");
       });
       return () => {
@@ -164,7 +164,7 @@ export default function RegistroPage() {
     await supabase.auth.refreshSession();
     await recargarPerfil();
     pushToast("Listo, tu cuenta quedó creada", "success");
-    router.replace(getLastSection());
+    router.replace(destinoAlEntrar());
   }
 
   /** Paso 2: crea la contraseña de verdad (hasta acá, la sesión era la temporal del enlace del

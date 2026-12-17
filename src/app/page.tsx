@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
-import { getLastSection } from "@/lib/last-section";
+import { destinoAlEntrar } from "@/lib/last-section";
 
 export default function RootPage() {
   const router = useRouter();
@@ -12,10 +12,10 @@ export default function RootPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    // Antes mandaba siempre a "/proveedores" -- ahora vuelve a la última
+    // Inicio es el home (2026-12-17). Antes volvía a la última
     // sección visitada (o Clientes, si es la primera vez). Ver
     // src/lib/last-section.ts.
-    router.replace(user ? getLastSection() : "/login");
+    router.replace(user ? destinoAlEntrar() : "/login");
   }, [hydrated, user, router]);
 
   return null;

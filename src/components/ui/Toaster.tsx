@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { useUiStore, type ToastVariant } from "@/store/ui-store";
+import { esCampoDeTexto } from "@/hooks/use-atajos";
 
 const ICONS: Record<ToastVariant, typeof CheckCircle2> = {
   success: CheckCircle2,
@@ -20,6 +22,19 @@ const ICON_COLOR: Record<ToastVariant, string> = {
 
 export function Toaster() {
   const toasts = useUiStore((s) => s.toasts);
+  const dismissToast = useUiStore((s) => s.dismissToast);
+
+  // Ctrl+Z (⌘Z) deshace el último cambio rápido mientras su aviso sigue en pantalla. Dentro de un campo
+  // de texto se deja el deshacer normal del navegador.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      if (esCampoDeTexto(e.target)) return;
+      if (useUiStore.getState().ejecutarUltimaAccion()) e.preventDefault();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     // bottom-[88px]: por encima del pie de los formularios laterales (Cancelar / Guardar) y de la barra
@@ -35,6 +50,19 @@ export function Toaster() {
           >
             <Icon size={16} strokeWidth={2.2} className={ICON_COLOR[toast.variant]} />
             {toast.message}
+            {toast.accion && (
+              <button
+                type="button"
+                onClick={() => {
+                  dismissToast(toast.id);
+                  toast.accion?.onClick();
+                }}
+                className="pointer-events-auto ml-1.5 inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-bg/30 px-2 py-1 text-[12.5px] font-semibold text-green hover:bg-bg/10"
+              >
+                {toast.accion.label}
+                <kbd className="font-mono text-[10.5px] font-medium text-bg/70">Ctrl+Z</kbd>
+              </button>
+            )}
           </div>
         );
       })}

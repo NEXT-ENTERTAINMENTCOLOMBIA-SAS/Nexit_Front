@@ -13,9 +13,9 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const PUBLIC_PATHS = new Set(["/login"]);
 
-/** Mismo destino por defecto que last-section.ts (Clientes). El proxy no ve localStorage, así que no puede
- *  saber la última sección visitada; antes mandaba a Proveedores y no coincidía con el resto de la app. */
-const DEFAULT_AUTHENTICATED_PATH = "/clientes";
+/** Mismo destino que `destinoAlEntrar()` de last-section.ts: Inicio, el «home» con lo pendiente de hoy
+ *  (2026-12-17; antes Clientes). */
+const DEFAULT_AUTHENTICATED_PATH = "/inicio";
 const LOGIN_PATH = "/login";
 
 /**

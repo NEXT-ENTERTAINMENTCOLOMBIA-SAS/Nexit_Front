@@ -76,12 +76,12 @@ describe("updateSession -- sesión válida", () => {
 
   it("saca de /login hacia el dashboard (no tiene sentido mostrar el login otra vez)", async () => {
     const res = await updateSession(makeRequest("/login"));
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/clientes");
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/inicio");
   });
 
   it("saca de la raíz / hacia el dashboard", async () => {
     const res = await updateSession(makeRequest("/"));
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/clientes");
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/inicio");
   });
 });
 

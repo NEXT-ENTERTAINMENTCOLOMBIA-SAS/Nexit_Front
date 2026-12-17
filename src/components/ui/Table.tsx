@@ -1,6 +1,6 @@
 "use client";
 
-import type { MouseEvent, ReactNode } from "react";
+import type { HTMLAttributes, MouseEvent, ReactNode, Ref } from "react";
 
 /**
  * Vista de tabla para las listas de Clientes/Proyectos/Proveedores -- ported
@@ -36,11 +36,29 @@ export function Th({ children, className }: { children: ReactNode; className?: s
   return <th className={`px-4 py-[11px] font-medium ${className ?? ""}`}>{children}</th>;
 }
 
-export function Tr({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
+/** `activa` marca la fila donde está el cursor de teclado (J/K) y `seleccionada` la que está en la
+ * selección múltiple; el resto de atributos (tabIndex, onKeyDown, aria-*) pasan directo al `<tr>`. */
+export function Tr({
+  onClick,
+  children,
+  activa,
+  seleccionada,
+  filaRef,
+  className,
+  ...rest
+}: {
+  onClick?: () => void;
+  children: ReactNode;
+  activa?: boolean;
+  seleccionada?: boolean;
+  filaRef?: Ref<HTMLTableRowElement>;
+} & Omit<HTMLAttributes<HTMLTableRowElement>, "onClick" | "children">) {
   return (
     <tr
+      {...rest}
+      ref={filaRef}
       onClick={onClick}
-      className={`border-b border-divider last:border-b-0 ${onClick ? "cursor-pointer hover:bg-soft" : ""}`}
+      className={`border-b border-divider last:border-b-0 outline-none ${onClick ? "cursor-pointer hover:bg-soft" : ""} ${seleccionada ? "bg-soft" : ""} ${activa ? "shadow-[inset_3px_0_0_var(--green)] bg-soft" : ""} focus-visible:shadow-[inset_3px_0_0_var(--green),inset_0_0_0_2px_var(--text)] ${className ?? ""}`}
     >
       {children}
     </tr>
