@@ -178,8 +178,8 @@ test.describe("Clientes", () => {
   });
   test("cambia el estado desde la tarjeta sin abrirla; «Inactivo» se ve como «Pausado»", async ({ page, entrarComo, api }) => {
     await entrarComo("miembro", "/clientes");
-    await expect(page.getByRole("button", { name: "Estado: Pausado. Cambiar" })).toBeVisible();
-    await page.getByRole("button", { name: "Estado: Prospecto. Cambiar" }).click();
+    await expect(page.getByRole("button", { name: "Estado: Pausado. Cambiar", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Estado: Prospecto. Cambiar", exact: true }).click();
     await expect(page.locator("[data-menu-rapido]")).toContainText("Cambiar estado");
     await page.keyboard.press("1");
     await expect(aviso(page, "«Café Andino» quedó como Activo")).toBeVisible();

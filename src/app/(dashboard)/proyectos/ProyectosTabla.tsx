@@ -22,7 +22,7 @@ export function ejecutivoDe(project: Proyecto): string {
 
 export type CambiarProyectos = (proyectos: Proyecto[], cambiosDe: (p: Proyecto) => Partial<ProyectoInput>, mensaje: (n: number) => string) => unknown;
 
-type Menu = { tipo: "estado" | "pm" | "proveedor"; ids: string[]; ancla: HTMLElement | null };
+type Menu = { tipo: "estado" | "pm" | "proveedor"; ids: string[]; ancla: HTMLElement | null; foco?: HTMLElement | null };
 
 /**
  * Tabla de proyectos con edición sin abrir el registro (2026-12-17, aprobado por Alicia):
@@ -89,7 +89,8 @@ export function ProyectosTabla({
     if (objetivo.length === 0) return;
     const fila = filas.current[i];
     const anclaPorDefecto = seleccionados.length > 0 ? barraRef.current : (fila?.querySelector<HTMLElement>(`[data-celda="${tipo}"]`) ?? fila);
-    setMenu({ tipo, ids: objetivo.map((p) => p.id), ancla: ancla ?? anclaPorDefecto ?? null });
+    // Abierto con su tecla, al cerrar el foco vuelve a la fila para seguir con J/K/Enter.
+    setMenu({ tipo, ids: objetivo.map((p) => p.id), ancla: ancla ?? anclaPorDefecto ?? null, foco: ancla ? undefined : seleccionados.length > 0 ? undefined : fila });
   }
 
   useAtajos({
@@ -260,6 +261,7 @@ export function ProyectosTabla({
         titulo={menu?.tipo === "estado" ? t.cambiarEstado(objetivo.length) : menu?.tipo === "pm" ? t.asignarPm(objetivo.length) : t.agregarProveedor(objetivo.length)}
         opciones={menu?.tipo === "estado" ? opcionesEstado : menu?.tipo === "pm" ? opcionesPm : opcionesProveedor}
         buscable={menu?.tipo !== "estado"}
+        devolverFoco={menu?.foco}
         onElegir={elegir}
         onCerrar={() => setMenu(null)}
       />

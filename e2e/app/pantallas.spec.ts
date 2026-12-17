@@ -87,7 +87,12 @@ for (const t of TAMANOS) {
           .filter((e) => e.children.length === 0 && (e.textContent ?? "").trim().length > 0)
           .filter((e) => {
             const r = e.getBoundingClientRect();
-            return r.width > 0 && r.right > window.innerWidth + 1;
+            if (r.width === 0 || r.right <= window.innerWidth + 1) return false;
+            // Lo que queda dentro de un contenedor con desplazamiento horizontal (la tabla) no está cortado.
+            for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+              if (["auto", "scroll"].includes(getComputedStyle(p).overflowX)) return false;
+            }
+            return true;
           })
           .map((e) => (e.textContent ?? "").trim().slice(0, 40)),
       );

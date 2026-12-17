@@ -30,6 +30,7 @@ export function MenuRapido({
   onElegir,
   onCerrar,
   buscable,
+  devolverFoco,
 }: {
   abierto: boolean;
   ancla: HTMLElement | null;
@@ -39,6 +40,8 @@ export function MenuRapido({
   onCerrar: () => void;
   /** Muestra un buscador arriba (listas largas como proveedores o personas). */
   buscable?: boolean;
+  /** Dónde dejar el foco al cerrarse, si no es el ancla (p. ej. la fila cuando se abrió con su tecla). */
+  devolverFoco?: HTMLElement | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const buscadorRef = useRef<HTMLInputElement>(null);
@@ -69,9 +72,10 @@ export function MenuRapido({
     enfoque?.focus();
     return () => {
       // Al cerrarse (o desmontarse) el foco vuelve a lo que lo abrió, para seguir con el teclado.
-      if (ancla && document.contains(ancla)) ancla.focus({ preventScroll: true });
+      const destino = devolverFoco ?? ancla;
+      if (destino && document.contains(destino)) destino.focus({ preventScroll: true });
     };
-  }, [abierto, ancla, buscable, opciones.length]);
+  }, [abierto, ancla, devolverFoco, buscable, opciones.length]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el buscador arranca vacío cada vez que se abre

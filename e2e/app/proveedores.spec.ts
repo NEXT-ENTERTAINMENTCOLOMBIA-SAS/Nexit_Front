@@ -71,7 +71,7 @@ test.describe("Proveedores", () => {
   });
   test("cambia el estado desde la tarjeta y desde la tabla, sin abrir el proveedor", async ({ page, entrarComo, api }) => {
     await entrarComo("miembro", "/proveedores");
-    await page.getByRole("button", { name: "Estado: Activo. Cambiar" }).first().click();
+    await page.getByRole("button", { name: "Estado: Activo. Cambiar", exact: true }).first().click();
     await page.locator("[data-menu-rapido]").getByRole("button", { name: "En evaluación" }).click();
     await expect(aviso(page, /quedó como En evaluación/)).toBeVisible();
     expect(api.datos.proveedores.filter((p) => p.estado === "En evaluación")).toHaveLength(1);
