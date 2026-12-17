@@ -54,6 +54,13 @@ describe("apiClient -- error de negocio (GlobalExceptionHandlerMiddleware)", () 
     });
   });
 
+  it("el estado de cliente «Inactivo» del back se nombra «Pausado», como en pantalla", async () => {
+    mockFetchOnce(409, { statusCode: 409, message: "Este cliente tiene 1 proyecto, así que no se puede eliminar. Márcalo como Inactivo, o asígnale otro cliente.", traceId: "t" });
+    await expect(apiClient.delete("/api/clientes/1")).rejects.toMatchObject({
+      message: "Este cliente tiene 1 proyecto, así que no se puede eliminar. Márcalo como Pausado, o asígnale otro cliente.",
+    });
+  });
+
   it("el error resultante es una instancia real de ApiError", async () => {
     mockFetchOnce(500, { statusCode: 500, message: "Error interno", traceId: "t1" });
     try {

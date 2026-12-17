@@ -62,7 +62,8 @@ function toApiError(status: number, body: ErrorBody | null): ApiError {
     const firstMessage = firstField ? body.errors[firstField]?.[0] : undefined;
     return new ApiError(status, firstMessage ?? body.title ?? "Los datos enviados no son válidos.", body.traceId, body.errors);
   }
-  return new ApiError(status, body?.message ?? mensajePorEstado(status), body?.traceId, undefined, body?.codigo);
+  const mensaje = body?.message ? conEstadoClienteVisible(body.message) : mensajePorEstado(status);
+  return new ApiError(status, mensaje, body?.traceId, undefined, body?.codigo);
 }
 
 /** Cuando el back no manda mensaje (p. ej. un 403 de una política de ASP.NET llega con el cuerpo
@@ -186,3 +187,8 @@ export const apiClient = {
   /** Para endpoints que devuelven un archivo binario (ej. exportar a Excel), no JSON. */
   getFile: (path: string, fallbackFileName: string) => requestFile(path, fallbackFileName),
 };
+
+/** El back sigue llamando «Inactivo» al estado de cliente que en pantalla se llama «Pausado» (ver lib/textos.ts). */
+export function conEstadoClienteVisible(mensaje: string): string {
+  return mensaje.replace(/Márcalo como Inactivo/g, "Márcalo como Pausado");
+}
