@@ -34,6 +34,8 @@ export const PROVIDER_STATUS_COLORS: Record<string, { bg: string; c: string }> =
   Bloqueado: { bg: "#FCEBEB", c: "#791F1F" },
 };
 
+/** Valores que guarda el back. "Inactivo" se MUESTRA como «Pausado» (2026-12-17): ver
+ *  etiquetaEstadoCliente en lib/textos.ts. Cuando Nexit_Back migre el dato, se cambia aquí y allá. */
 export const CLIENTE_ESTADOS = ["Activo", "Prospecto", "Inactivo"] as const;
 
 /** Valores literales de CLI_STATUS_COLORS del mockup aprobado (Claude Diseño). */

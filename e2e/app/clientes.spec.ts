@@ -153,14 +153,14 @@ test.describe("Clientes", () => {
     await expect(page.getByRole("table")).toBeVisible();
   });
 
-  test("el super admin elimina; un cliente con proyectos ofrece marcarlo Inactivo", async ({ page, entrarComo, api }) => {
+  test("el super admin elimina; un cliente con proyectos ofrece marcarlo Pausado", async ({ page, entrarComo, api }) => {
     await entrarComo("super_admin", "/clientes");
     await page.getByRole("button", { name: "Tabla" }).click();
     await page.getByRole("row", { name: /Grupo Vitalis/ }).getByRole("button", { name: "Eliminar este registro" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
     await expect(page.getByText("Este cliente no se puede eliminar")).toBeVisible();
-    await page.getByRole("button", { name: "Marcar como Inactivo" }).click();
-    await expect(aviso(page, "quedó como Inactivo")).toBeVisible();
+    await page.getByRole("button", { name: "Marcar como Pausado" }).click();
+    await expect(aviso(page, "quedó como Pausado")).toBeVisible();
     expect(api.datos.clientes.find((c) => c.id === "cli-vitalis")?.estado).toBe("Inactivo");
 
     await page.getByRole("row", { name: /Constructora del Norte/ }).getByRole("button", { name: "Eliminar este registro" }).click();
@@ -175,5 +175,38 @@ test.describe("Clientes", () => {
     const descarga = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: /Exportar/ }).click();
     expect((await descarga).suggestedFilename()).toMatch(/\.xlsx$/);
+  });
+  test("cambia el estado desde la tarjeta sin abrirla; «Inactivo» se ve como «Pausado»", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/clientes");
+    await expect(page.getByRole("button", { name: "Estado: Pausado. Cambiar" })).toBeVisible();
+    await page.getByRole("button", { name: "Estado: Prospecto. Cambiar" }).click();
+    await expect(page.locator("[data-menu-rapido]")).toContainText("Cambiar estado");
+    await page.keyboard.press("1");
+    await expect(aviso(page, "«Café Andino» quedó como Activo")).toBeVisible();
+    expect(api.datos.clientes.find((c) => c.id === "cli-andino")?.estado).toBe("Activo");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: /Deshacer/ }).click();
+    await expect.poll(() => api.datos.clientes.find((c) => c.id === "cli-andino")?.estado).toBe("Prospecto");
+  });
+
+  test("tabla: varios seleccionados a Pausado, cifra de Activos como filtro y + Contacto", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/clientes");
+    await page.getByRole("button", { name: /Ver solo los clientes activos/ }).click();
+    await expect(page.getByText("Grupo Vitalis").first()).toBeVisible();
+    await expect(page.getByText("Café Andino")).toHaveCount(0);
+    await page.getByRole("button", { name: /Ver solo los clientes activos/ }).click();
+    await expect(page.getByText("Café Andino").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Tabla" }).click();
+    await page.getByRole("checkbox", { name: /Grupo Vitalis/ }).check();
+    await page.getByRole("checkbox", { name: /Café Andino/ }).check();
+    const barra = page.getByRole("toolbar", { name: "2 seleccionados" });
+    await barra.getByRole("button", { name: "Estado" }).click();
+    await page.locator("[data-menu-rapido]").getByRole("button", { name: "Pausado" }).click();
+    await expect(aviso(page, "2 clientes quedaron como Pausado")).toBeVisible();
+    expect(api.datos.clientes.filter((c) => c.estado === "Inactivo").map((c) => c.id).sort()).toEqual(["cli-andino", "cli-norte", "cli-vitalis"]);
+
+    await page.getByRole("button", { name: "Agregar contacto a «Café Andino»" }).click();
+    await expect(page.getByRole("dialog").filter({ hasText: "Editar cliente" }).last()).toBeVisible();
   });
 });

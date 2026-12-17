@@ -2,12 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { useLiveRefresh } from "@/hooks/use-live-refresh";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FolderOpen, LayoutGrid, Pencil, Rows3 } from "lucide-react";
 import {
   ActiveFilters,
   Avatar,
-  Badge,
   CountryBadge,
   Dropdown,
   EmptyState,
@@ -20,9 +19,14 @@ import {
   type FilterChip,
 } from "@/components/ui/primitives";
 import { DeleteOrRequestButton } from "@/components/ui/DeleteAction";
+import { MenuRapido } from "@/components/ui/MenuRapido";
+import { BarraSeleccion, BotonBarra, BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
+import { useCambiosRapidos } from "@/hooks/use-cambios-rapidos";
+import { sinMetadatos } from "@/lib/cambio-rapido";
+import { textos } from "@/lib/textos";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { RowAction, Table, Td, Th, Thead, Tr } from "@/components/ui/Table";
-import { PROVIDER_STATUS_COLORS, statusColor } from "@/lib/constants";
+import { PROVEEDOR_ESTADOS, PROVIDER_STATUS_COLORS, statusColor } from "@/lib/constants";
 import { useAuthStore } from "@/store/auth-store";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { usePageToolbarStore } from "@/store/page-toolbar-store";
@@ -98,6 +102,33 @@ export default function ProveedoresPage() {
   const [pendingAdjuntos, setPendingAdjuntos] = useState<PendingAttachment[]>([]);
   // Cambios de otras personas: se actualiza al volver a la pestaña y cada minuto.
   useLiveRefresh(() => void refresh());
+
+  // Cambiar estado sin abrir el proveedor (2026-12-17): uno desde su píldora, o varios seleccionados.
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [menuEstado, setMenuEstado] = useState<{ ids: string[]; ancla: HTMLElement | null } | null>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
+  const guardarProveedor = useCallback(
+    (p: Proveedor, cambios: Partial<ProveedorInput>) => updateProvider(p.id, { ...sinMetadatos(p, ["colaboradores"] as const), ...cambios } as ProveedorInput),
+    [updateProvider],
+  );
+  const alTerminarCambio = useCallback((_: Proveedor[], huboFallos: boolean) => {
+    if (huboFallos) void refresh();
+  }, [refresh]);
+  const cambiar = useCambiosRapidos<Proveedor, Partial<ProveedorInput>>(guardarProveedor, alTerminarCambio);
+  // Los estados vienen del catálogo (Configuración); si todavía no hay ninguno, los de siempre.
+  const nombresEstado = estadosProveedor.length > 0 ? estadosProveedor.map((e) => e.nombre) : [...PROVEEDOR_ESTADOS];
+  function alternarSeleccion(id: string) {
+    setSeleccion((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  function abrirAgregarContacto(p: Proveedor) {
+    setEditing(p);
+    setFormOpen(true);
+  }
   const [detailId, setDetailId] = useState<string | null>(null);
   // Abrir un registro desde el buscador global (Ctrl+K): /ruta?open=ID.
   const searchParams = useSearchParams();
@@ -494,12 +525,23 @@ export default function ProveedoresPage() {
                     setEditing(p);
                     setFormOpen(true);
                   }}
+                  seleccionado={seleccion.has(p.id)}
+                  onSeleccionar={() => alternarSeleccion(p.id)}
+                  onCambiarEstado={(ancla) => setMenuEstado({ ids: [p.id], ancla })}
+                  onAgregarContacto={() => abrirAgregarContacto(p)}
                 />
               ))}
             </div>
           ) : (
             <Table>
               <Thead>
+                <Th className="w-10 !pr-0">
+                  <CasillaSeleccion
+                    marcada={pageRows.length > 0 && pageRows.every((p) => seleccion.has(p.id))}
+                    onCambiar={() => setSeleccion((s) => (pageRows.every((p) => s.has(p.id)) ? new Set() : new Set(pageRows.map((p) => p.id))))}
+                    etiqueta={textos.proyectos.seleccionarTodos}
+                  />
+                </Th>
                 <Th>Proveedor</Th>
                 <Th>Categoría</Th>
                 <Th>Ubicación</Th>
@@ -516,7 +558,10 @@ export default function ProveedoresPage() {
                   const categoriaNombre = categoriasProveedor.find((c) => c.id === p.categoriaId)?.nombre;
                   const ubicacion = [ciudadNombre, regionNombre, paisNombre].filter(Boolean).join(" · ");
                   return (
-                    <Tr key={p.id} onClick={() => setDetailId(p.id)}>
+                    <Tr key={p.id} onClick={() => setDetailId(p.id)} seleccionada={seleccion.has(p.id)}>
+                      <Td className="w-10 !pr-0">
+                        <CasillaSeleccion marcada={seleccion.has(p.id)} onCambiar={() => alternarSeleccion(p.id)} etiqueta={textos.proyectos.seleccionar(p.nombre)} />
+                      </Td>
                       <Td>
                         <div className="flex items-center gap-2.5">
                           <Avatar nombre={p.nombre} size="sm" />
@@ -534,12 +579,22 @@ export default function ProveedoresPage() {
                         )}
                       </Td>
                       <Td>
-                        <Badge bg={sc.bg} color={sc.c}>
-                          {p.estado}
-                        </Badge>
+                        <BotonEstado etiqueta={p.estado} color={sc} onAbrir={(ancla) => setMenuEstado({ ids: [p.id], ancla })} />
                       </Td>
                       <Td className="text-text-2">
-                        {p.contacto || "—"}
+                        {p.contacto || (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              abrirAgregarContacto(p);
+                            }}
+                            aria-label={textos.proveedores.agregarContactoA(p.nombre)}
+                            className="inline-flex h-6 cursor-pointer items-center rounded-[var(--radius-md)] border border-dashed border-border-strong px-2 text-[12px] text-text-2 hover:border-text hover:text-text"
+                          >
+                            {textos.proveedores.agregarContacto}
+                          </button>
+                        )}
                         {p.contacto && p.cargoContacto && <Tag className="ml-1.5">{p.cargoContacto}</Tag>}
                       </Td>
                       <Td>
@@ -572,6 +627,26 @@ export default function ProveedoresPage() {
         </div>
       )}
 
+      <BarraSeleccion ref={barraRef} cuantos={seleccion.size} onQuitar={() => setSeleccion(new Set())}>
+        <BotonBarra onClick={() => setMenuEstado({ ids: [...seleccion], ancla: barraRef.current })}>Estado</BotonBarra>
+      </BarraSeleccion>
+      <MenuRapido
+        abierto={!!menuEstado}
+        ancla={menuEstado?.ancla ?? null}
+        titulo={textos.proveedores.cambiarEstado(menuEstado?.ids.length ?? 1)}
+        opciones={nombresEstado.map((e) => ({
+          value: e,
+          label: e,
+          color: statusColor(PROVIDER_STATUS_COLORS, e),
+          actual: menuEstado?.ids.length === 1 && providers.find((p) => p.id === menuEstado.ids[0])?.estado === e,
+        }))}
+        onCerrar={() => setMenuEstado(null)}
+        onElegir={(estado) => {
+          const objetivo = providers.filter((p) => menuEstado?.ids.includes(p.id) && p.estado !== estado);
+          if (objetivo.length === 0) return;
+          void cambiar(objetivo, () => ({ estado }), (n) => (n === 1 ? textos.proveedores.estadoCambiado(objetivo[0].nombre, estado) : textos.proveedores.estadosCambiados(n, estado)));
+        }}
+      />
       <ConflictoEdicionDialog
         open={!!conflicto}
         entidad="proveedor"

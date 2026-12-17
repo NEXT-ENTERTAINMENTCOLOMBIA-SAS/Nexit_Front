@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronDown, Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { DeleteOrRequestButton } from "@/components/ui/DeleteAction";
 import { MenuRapido, type OpcionMenu } from "@/components/ui/MenuRapido";
+import { BarraSeleccion, BotonBarra, BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
 import { RowAction, Table, Td, Th, Thead, Tr } from "@/components/ui/Table";
 import { useAtajos } from "@/hooks/use-atajos";
 import { PROJECT_STATUS_COLORS, statusColor } from "@/lib/constants";
@@ -176,15 +177,7 @@ export function ProyectosTabla({
                 aria-label={p.nombre}
               >
                 <Td className="w-10 !pr-0">
-                  <input
-                    type="checkbox"
-                    checked={marcado}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => alternar(p.id)}
-                    aria-label={t.seleccionar(p.nombre)}
-                    aria-keyshortcuts="X"
-                    className="h-[15px] w-[15px] cursor-pointer accent-[var(--text)]"
-                  />
+                  <CasillaSeleccion marcada={marcado} onCambiar={() => alternar(p.id)} etiqueta={t.seleccionar(p.nombre)} />
                 </Td>
                 <Td className="font-medium">
                   <span className="block max-w-[280px] truncate" title={p.nombre}>
@@ -194,22 +187,7 @@ export function ProyectosTabla({
                 <Td className="text-text-2">{clienteNombre(p.clienteId) || "Sin cliente"}</Td>
                 <Td className="text-text-2">{fmtDateShort(p.fechaEvento?.slice(0, 10)) || "—"}</Td>
                 <Td>
-                  <button
-                    type="button"
-                    data-celda="estado"
-                    aria-keyshortcuts="S"
-                    aria-haspopup="dialog"
-                    aria-label={textos.estado.cambiar(nombreEstado)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      abrirDesdeCelda("estado", idx, p, e.currentTarget);
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-[20px] py-[3px] pl-[9px] pr-[6px] text-[11px] font-medium outline-offset-2 transition-[filter] hover:brightness-95"
-                    style={{ background: st.bg, color: st.c }}
-                  >
-                    {nombreEstado}
-                    <ChevronDown size={11} strokeWidth={2.2} aria-hidden />
-                  </button>
+                  <BotonEstado etiqueta={nombreEstado} color={st} atajo="S" onAbrir={(ancla) => abrirDesdeCelda("estado", idx, p, ancla)} />
                 </Td>
                 <Td className="text-text-2">{formatMoney(p.valor, p.moneda)}</Td>
                 <Td className="text-text-2">
@@ -262,31 +240,19 @@ export function ProyectosTabla({
         </tbody>
       </Table>
 
-      {seleccionados.length > 0 && (
-        <div
-          ref={barraRef}
-          role="toolbar"
-          aria-label={textos.comun.seleccionados(seleccionados.length)}
-          className="sticky bottom-[84px] z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-[6px] bg-ink px-3 py-2 text-[13px] text-[#f2f0ea] shadow-[0_14px_34px_rgba(12,12,12,.3)] min-[1001px]:bottom-4"
-        >
-          <b className="mr-1.5 text-green">{textos.comun.seleccionados(seleccionados.length)}</b>
-          <BotonBarra tecla="S" onClick={() => abrir("estado", barraRef.current)}>
-            Estado
+      <BarraSeleccion ref={barraRef} cuantos={seleccionados.length} onQuitar={() => setSeleccion(new Set())}>
+        <BotonBarra tecla="S" onClick={() => abrir("estado", barraRef.current)}>
+          Estado
+        </BotonBarra>
+        {puedeAsignarPm && (
+          <BotonBarra tecla="P" onClick={() => abrir("pm", barraRef.current)}>
+            Project Manager
           </BotonBarra>
-          {puedeAsignarPm && (
-            <BotonBarra tecla="P" onClick={() => abrir("pm", barraRef.current)}>
-              Project Manager
-            </BotonBarra>
-          )}
-          <BotonBarra tecla="V" onClick={() => abrir("proveedor", barraRef.current)}>
-            Proveedor
-          </BotonBarra>
-          <BotonBarra tecla="Esc" onClick={() => setSeleccion(new Set())}>
-            <X size={13} strokeWidth={2} aria-hidden />
-            {textos.comun.quitarSeleccion}
-          </BotonBarra>
-        </div>
-      )}
+        )}
+        <BotonBarra tecla="V" onClick={() => abrir("proveedor", barraRef.current)}>
+          Proveedor
+        </BotonBarra>
+      </BarraSeleccion>
 
       <MenuRapido
         abierto={!!menu}
@@ -298,14 +264,5 @@ export function ProyectosTabla({
         onCerrar={() => setMenu(null)}
       />
     </>
-  );
-}
-
-function BotonBarra({ tecla, onClick, children }: { tecla: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-keyshortcuts={tecla === "Esc" ? "Escape" : tecla} className="inline-flex h-8 items-center gap-1.5 rounded-[4px] px-2.5 font-medium hover:bg-white/10">
-      {children}
-      <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-[#45433d] px-1 font-mono text-[10.5px] text-[#c2bfb6]">{tecla}</kbd>
-    </button>
   );
 }

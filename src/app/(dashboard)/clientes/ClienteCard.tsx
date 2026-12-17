@@ -1,12 +1,32 @@
 "use client";
 
 import { MapPin, Pencil } from "lucide-react";
-import { Avatar, Badge } from "@/components/ui/primitives";
+import { Avatar } from "@/components/ui/primitives";
+import { BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
 import { CLIENT_STATUS_COLORS, statusColor } from "@/lib/constants";
+import { etiquetaEstadoCliente, textos } from "@/lib/textos";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import type { Cliente } from "@/types/api";
 
-export function ClienteCard({ cliente, onOpen, onEdit }: { cliente: Cliente; onOpen: () => void; onEdit: () => void }) {
+/** Desde 2026-12-17 el estado se cambia desde la píldora sin abrir el cliente, la casilla lo suma a la
+ *  selección múltiple y «+ Contacto» lleva directo al formulario cuando no tiene contacto. */
+export function ClienteCard({
+  cliente,
+  onOpen,
+  onEdit,
+  seleccionado = false,
+  onSeleccionar,
+  onCambiarEstado,
+  onAgregarContacto,
+}: {
+  cliente: Cliente;
+  onOpen: () => void;
+  onEdit: () => void;
+  seleccionado?: boolean;
+  onSeleccionar?: () => void;
+  onCambiarEstado?: (ancla: HTMLElement) => void;
+  onAgregarContacto?: () => void;
+}) {
   const { paises, regionesPorPais, ciudadesPorRegion } = useCatalogosStore();
   const sc = statusColor(CLIENT_STATUS_COLORS, cliente.estado);
   // ClientesPage precarga región/ciudad para todos los países/regiones presentes en la lista
@@ -24,7 +44,7 @@ export function ClienteCard({ cliente, onOpen, onEdit }: { cliente: Cliente; onO
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())}
-      className="flex cursor-pointer flex-col gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-[border-color,box-shadow] hover:border-text hover:shadow-[0_2px_14px_rgba(12,12,12,0.07)]"
+      className={`group flex cursor-pointer flex-col gap-3 rounded-[var(--radius-lg)] border bg-surface p-4 transition-[border-color,box-shadow] hover:border-text hover:shadow-[0_2px_14px_rgba(12,12,12,0.07)] ${seleccionado ? "border-text ring-1 ring-text" : "border-border"}`}
     >
       <div className="flex items-start gap-[11px]">
         <Avatar nombre={cliente.nombre} size="md" />
@@ -32,6 +52,14 @@ export function ClienteCard({ cliente, onOpen, onEdit }: { cliente: Cliente; onO
           <div className="truncate text-[15px] font-semibold leading-tight tracking-[-0.015em]">{cliente.nombre}</div>
           <div className="mt-0.5 truncate text-xs text-text-3">{cliente.sector || "Sin sector"}</div>
         </div>
+        {onSeleccionar && (
+          <CasillaSeleccion
+            marcada={seleccionado}
+            onCambiar={onSeleccionar}
+            etiqueta={textos.proyectos.seleccionar(cliente.nombre)}
+            className={`mt-0.5 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${seleccionado ? "opacity-100" : "opacity-0 [@media(hover:none)]:opacity-100"}`}
+          />
+        )}
       </div>
 
       {ubicacion && (
@@ -42,10 +70,31 @@ export function ClienteCard({ cliente, onOpen, onEdit }: { cliente: Cliente; onO
       )}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
-        <Badge bg={sc.bg} color={sc.c}>
-          {cliente.estado}
-        </Badge>
-        <span className="min-w-0 flex-1 truncate text-xs text-text-3">{cliente.contacto || "Sin contacto"}</span>
+        {onCambiarEstado ? (
+          <BotonEstado etiqueta={etiquetaEstadoCliente(cliente.estado)} color={sc} onAbrir={onCambiarEstado} />
+        ) : (
+          <span className="inline-flex items-center rounded-[20px] px-[9px] py-[3px] text-[11px] font-medium" style={{ background: sc.bg, color: sc.c }}>
+            {etiquetaEstadoCliente(cliente.estado)}
+          </span>
+        )}
+        {cliente.contacto || !onAgregarContacto ? (
+          <span className="min-w-0 flex-1 truncate text-xs text-text-3">{cliente.contacto || "Sin contacto"}</span>
+        ) : (
+          <span className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAgregarContacto();
+              }}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.stopPropagation()}
+              aria-label={textos.clientes.agregarContactoA(cliente.nombre)}
+              className="inline-flex h-6 cursor-pointer items-center rounded-[var(--radius-md)] border border-dashed border-border-strong px-2 text-[12px] text-text-2 hover:border-text hover:text-text"
+            >
+              {textos.clientes.agregarContacto}
+            </button>
+          </span>
+        )}
         <button
           type="button"
           aria-label={`Editar ${cliente.nombre}`}

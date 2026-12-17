@@ -69,4 +69,21 @@ test.describe("Proveedores", () => {
     // Queda abierto el detalle con lo que guardó la otra persona.
     await expect(page.getByRole("dialog").filter({ hasText: "2/5" })).toBeVisible();
   });
+  test("cambia el estado desde la tarjeta y desde la tabla, sin abrir el proveedor", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/proveedores");
+    await page.getByRole("button", { name: "Estado: Activo. Cambiar" }).first().click();
+    await page.locator("[data-menu-rapido]").getByRole("button", { name: "En evaluación" }).click();
+    await expect(aviso(page, /quedó como En evaluación/)).toBeVisible();
+    expect(api.datos.proveedores.filter((p) => p.estado === "En evaluación")).toHaveLength(1);
+
+    await page.getByRole("button", { name: "Tabla" }).click();
+    await page.getByRole("checkbox", { name: "Seleccionar todos" }).check();
+    await page.getByRole("toolbar", { name: "2 seleccionados" }).getByRole("button", { name: "Estado" }).click();
+    await page.keyboard.press("3");
+    await expect(aviso(page, "2 proveedores quedaron como Pausado")).toBeVisible();
+    expect(api.datos.proveedores.every((p) => p.estado === "Pausado")).toBe(true);
+
+    await page.getByRole("button", { name: "Agregar contacto a «Catering La Mesa»" }).click();
+    await expect(page.getByRole("dialog").filter({ hasText: "Editar proveedor" }).last()).toBeVisible();
+  });
 });

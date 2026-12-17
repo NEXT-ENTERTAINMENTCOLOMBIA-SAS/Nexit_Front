@@ -63,7 +63,7 @@ const SECCIONES: { id: Seccion; grupo: Grupo; label: string; icon: typeof MapPin
   { id: "servicios", grupo: "proveedores", label: "Servicios", icon: Wrench, descripcion: "El catálogo de servicios que puede ofrecer un proveedor." },
   { id: "estados-proveedor", grupo: "proveedores", label: "Estados de proveedor", icon: Truck, descripcion: "Aparecen en el desplegable “Estado” del formulario de Proveedor." },
   { id: "estados-proyecto", grupo: "proyectos-clientes", label: "Fases y estados de proyecto", icon: CalendarCheck2, descripcion: "El recorrido completo de un proyecto, agrupado en fases -- alimenta “Estado del proyecto”." },
-  { id: "etapas-cliente", grupo: "proyectos-clientes", label: "Etapas de proceso comercial", icon: Building2, descripcion: "Las etapas previas a que exista un brief -- distintas del estado del cliente (Activo/Prospecto/Inactivo)." },
+  { id: "etapas-cliente", grupo: "proyectos-clientes", label: "Etapas de proceso comercial", icon: Building2, descripcion: "Las etapas previas a que exista un brief -- distintas del estado del cliente (Activo/Prospecto/Pausado)." },
 ];
 
 const LISTAS_PROYECTO: { id: ListaConfigurable; label: string; icon: typeof MapPin; descripcion: string }[] = [

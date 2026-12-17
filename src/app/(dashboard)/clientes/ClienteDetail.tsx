@@ -17,6 +17,7 @@ import { EntityAttachments } from "@/components/ui/EntityAttachments";
 import { NotasInternasCliente } from "@/components/ui/NotasInternas";
 import { HistorialTimeline } from "@/components/ui/HistorialTimeline";
 import { CLIENT_STATUS_COLORS, statusColor } from "@/lib/constants";
+import { etiquetaEstadoCliente } from "@/lib/textos";
 import { clienteAdjuntosApi } from "@/services/api/cliente-adjuntos-service";
 import { historialApi } from "@/services/api/historial-service";
 import { useCatalogosStore } from "@/store/catalogos-store";
@@ -129,7 +130,7 @@ export function ClienteDetail({
       <div className="flex flex-1 flex-col gap-[18px] p-[22px]">
         <div className="flex flex-wrap items-center gap-2">
           <Badge bg={sc.bg} color={sc.c}>
-            {cliente.estado}
+            {etiquetaEstadoCliente(cliente.estado)}
           </Badge>
           <Badge bg="#F1EFE8" color="#0C0C0C">
             {proyectosDelCliente.length} proyecto{proyectosDelCliente.length === 1 ? "" : "s"}

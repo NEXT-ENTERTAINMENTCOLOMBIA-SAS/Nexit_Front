@@ -2,12 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { useLiveRefresh } from "@/hooks/use-live-refresh";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Building2, LayoutGrid, Pencil, Rows3 } from "lucide-react";
 import {
   ActiveFilters,
   Avatar,
-  Badge,
   Dropdown,
   EmptyState,
   Pagination,
@@ -18,6 +17,11 @@ import {
   type FilterChip,
 } from "@/components/ui/primitives";
 import { DeleteOrRequestButton } from "@/components/ui/DeleteAction";
+import { MenuRapido } from "@/components/ui/MenuRapido";
+import { BarraSeleccion, BotonBarra, BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
+import { useCambiosRapidos } from "@/hooks/use-cambios-rapidos";
+import { sinMetadatos } from "@/lib/cambio-rapido";
+import { etiquetaEstadoCliente, textos } from "@/lib/textos";
 import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
 import { esConflictoDeEdicion } from "@/lib/concurrency";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -97,6 +101,31 @@ export default function ClientesPage() {
   // Cambios de otras personas: se actualiza al volver a la pestaña y cada minuto.
   useLiveRefresh(() => void refresh());
   const [detailId, setDetailId] = useState<string | null>(null);
+
+  // Cambiar estado sin abrir el cliente (2026-12-17): uno desde su píldora, o varios seleccionados.
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [menuEstado, setMenuEstado] = useState<{ ids: string[]; ancla: HTMLElement | null } | null>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
+  const guardarCliente = useCallback(
+    (c: Cliente, cambios: Partial<ClienteInput>) => updateCliente(c.id, { ...sinMetadatos(c), ...cambios } as ClienteInput),
+    [updateCliente],
+  );
+  const alTerminarCambio = useCallback((_: Cliente[], huboFallos: boolean) => {
+    if (huboFallos) void refresh();
+  }, [refresh]);
+  const cambiar = useCambiosRapidos<Cliente, Partial<ClienteInput>>(guardarCliente, alTerminarCambio);
+  function alternarSeleccion(id: string) {
+    setSeleccion((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  function abrirAgregarContacto(c: Cliente) {
+    setEditing(c);
+    setFormOpen(true);
+  }
   // Abrir un registro desde el buscador global (Ctrl+K): /ruta?open=ID.
   const searchParams = useSearchParams();
   useEffect(() => {
@@ -279,7 +308,7 @@ export default function ClientesPage() {
   const chips: FilterChip[] = [
     search && { key: "search", label: `“${search}”` },
     filtSector && { key: "sector", label: filtSector },
-    filtEstado && { key: "estado", label: filtEstado },
+    filtEstado && { key: "estado", label: etiquetaEstadoCliente(filtEstado) },
     proyectoSeleccionado && { key: "proyecto", label: proyectoSeleccionado.nombre },
     filtPm && { key: "pm", label: `PM: ${nombresPm[filtPm] ?? "Project Manager"}` },
   ].filter(Boolean) as FilterChip[];
@@ -382,7 +411,7 @@ export default function ClientesPage() {
       pushToast("Cliente eliminado", "success");
     } catch (err) {
       // El backend no deja eliminar un cliente que tiene proyectos (se perderían sus vínculos): en vez
-      // de solo mostrar el error, se ofrece la salida razonable, marcarlo como Inactivo.
+      // de solo mostrar el error, se ofrece la salida razonable, pausarlo (estado "Inactivo" en el back).
       if (err instanceof ApiError && err.statusCode === 409 && /proyecto/i.test(err.message)) {
         setNoEliminable({ id, mensaje: err.message });
         return;
@@ -404,12 +433,12 @@ export default function ClientesPage() {
       void _c;
       void _u;
       await updateCliente(cliente.id, { ...datos, estado: "Inactivo" });
-      pushToast(`“${cliente.nombre}” quedó como Inactivo`, "success");
+      pushToast(`“${cliente.nombre}” quedó como ${etiquetaEstadoCliente("Inactivo")}`, "success");
       setNoEliminable(null);
       setFormOpen(false);
       setEditing(null);
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo marcar como Inactivo", "danger");
+      pushToast(err instanceof Error ? err.message : `No se pudo marcar como ${etiquetaEstadoCliente("Inactivo")}`, "danger");
     } finally {
       setMarcandoInactivo(false);
     }
@@ -450,8 +479,13 @@ export default function ClientesPage() {
 
       <div className={`mb-5 ${styles.kpis}`}>
         <StatCard n={stats.total} label="Total de clientes" />
-        <StatCard n={stats.activos} label="Activos" accent="#036B3C" />
-        <StatCard n={stats.prospectos} label="Prospectos" accent="#7A4E00" />
+        {/* Activos y Prospectos filtran la lista (2026-12-17); otro clic quita el filtro. */}
+        <button type="button" onClick={() => setFiltEstado((v) => (v === "Activo" ? "" : "Activo"))} aria-pressed={filtEstado === "Activo"} aria-label={`${textos.clientes.filtrarActivos}: ${stats.activos}`} className={`block cursor-pointer rounded-[var(--radius-lg)] text-left outline-offset-2 ${filtEstado === "Activo" ? "ring-2 ring-text" : ""}`}>
+          <StatCard n={stats.activos} label="Activos" accent="#036B3C" />
+        </button>
+        <button type="button" onClick={() => setFiltEstado((v) => (v === "Prospecto" ? "" : "Prospecto"))} aria-pressed={filtEstado === "Prospecto"} aria-label={`${textos.clientes.filtrarProspectos}: ${stats.prospectos}`} className={`block cursor-pointer rounded-[var(--radius-lg)] text-left outline-offset-2 ${filtEstado === "Prospecto" ? "ring-2 ring-text" : ""}`}>
+          <StatCard n={stats.prospectos} label="Prospectos" accent="#7A4E00" />
+        </button>
         <StatCard n={stats.conProyectoActivo} label="Con proyecto activo" />
       </div>
 
@@ -461,7 +495,7 @@ export default function ClientesPage() {
             value={filtEstado}
             onChange={setFiltEstado}
             placeholder="Cualquier estado"
-            options={CLIENTE_ESTADOS.map((e) => ({ value: e, label: e }))}
+            options={CLIENTE_ESTADOS.map((e) => ({ value: e, label: etiquetaEstadoCliente(e) }))}
           />
           <Dropdown
             value={filtSector}
@@ -512,12 +546,23 @@ export default function ClientesPage() {
                     setEditing(c);
                     setFormOpen(true);
                   }}
+                  seleccionado={seleccion.has(c.id)}
+                  onSeleccionar={() => alternarSeleccion(c.id)}
+                  onCambiarEstado={(ancla) => setMenuEstado({ ids: [c.id], ancla })}
+                  onAgregarContacto={() => abrirAgregarContacto(c)}
                 />
               ))}
             </div>
           ) : (
             <Table>
               <Thead>
+                <Th className="w-10 !pr-0">
+                  <CasillaSeleccion
+                    marcada={pageRows.length > 0 && pageRows.every((c) => seleccion.has(c.id))}
+                    onCambiar={() => setSeleccion((s) => (pageRows.every((c) => s.has(c.id)) ? new Set() : new Set(pageRows.map((c) => c.id))))}
+                    etiqueta={textos.proyectos.seleccionarTodos}
+                  />
+                </Th>
                 <Th>Cliente</Th>
                 <Th>Industria</Th>
                 <Th>Ubicación</Th>
@@ -533,7 +578,10 @@ export default function ClientesPage() {
                   const ciudadNombre = ciudadesPorRegion[c.regionId ?? ""]?.find((x) => x.id === c.ciudadId)?.nombre;
                   const ubicacion = [ciudadNombre, regionNombre, paisNombre].filter(Boolean).join(" · ") || c.ciudad;
                   return (
-                  <Tr key={c.id} onClick={() => setDetailId(c.id)}>
+                  <Tr key={c.id} onClick={() => setDetailId(c.id)} seleccionada={seleccion.has(c.id)}>
+                    <Td className="w-10 !pr-0">
+                      <CasillaSeleccion marcada={seleccion.has(c.id)} onCambiar={() => alternarSeleccion(c.id)} etiqueta={textos.proyectos.seleccionar(c.nombre)} />
+                    </Td>
                     <Td>
                       <div className="flex items-center gap-2.5">
                         <Avatar nombre={c.nombre} size="sm" />
@@ -543,12 +591,22 @@ export default function ClientesPage() {
                     <Td className="text-text-2">{c.sector || "—"}</Td>
                     <Td className="text-text-2">{ubicacion || "—"}</Td>
                     <Td>
-                      <Badge bg={sc.bg} color={sc.c}>
-                        {c.estado}
-                      </Badge>
+                      <BotonEstado etiqueta={etiquetaEstadoCliente(c.estado)} color={sc} onAbrir={(ancla) => setMenuEstado({ ids: [c.id], ancla })} />
                     </Td>
                     <Td className="text-text-2">
-                      {c.contacto || "—"}
+                      {c.contacto || (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            abrirAgregarContacto(c);
+                          }}
+                          aria-label={textos.clientes.agregarContactoA(c.nombre)}
+                          className="inline-flex h-6 cursor-pointer items-center rounded-[var(--radius-md)] border border-dashed border-border-strong px-2 text-[12px] text-text-2 hover:border-text hover:text-text"
+                        >
+                          {textos.clientes.agregarContacto}
+                        </button>
+                      )}
                       {c.contacto && c.cargoContacto && <Tag className="ml-1.5">{c.cargoContacto}</Tag>}
                     </Td>
                     <Td>
@@ -581,10 +639,31 @@ export default function ClientesPage() {
         </div>
       )}
 
+      <BarraSeleccion ref={barraRef} cuantos={seleccion.size} onQuitar={() => setSeleccion(new Set())}>
+        <BotonBarra onClick={() => setMenuEstado({ ids: [...seleccion], ancla: barraRef.current })}>Estado</BotonBarra>
+      </BarraSeleccion>
+      <MenuRapido
+        abierto={!!menuEstado}
+        ancla={menuEstado?.ancla ?? null}
+        titulo={textos.clientes.cambiarEstado(menuEstado?.ids.length ?? 1)}
+        opciones={CLIENTE_ESTADOS.map((e) => ({
+          value: e,
+          label: etiquetaEstadoCliente(e),
+          color: statusColor(CLIENT_STATUS_COLORS, e),
+          actual: menuEstado?.ids.length === 1 && clientes.find((c) => c.id === menuEstado.ids[0])?.estado === e,
+        }))}
+        onCerrar={() => setMenuEstado(null)}
+        onElegir={(estado) => {
+          const objetivo = clientes.filter((c) => menuEstado?.ids.includes(c.id) && c.estado !== estado);
+          if (objetivo.length === 0) return;
+          const etiqueta = etiquetaEstadoCliente(estado);
+          void cambiar(objetivo, () => ({ estado }), (n) => (n === 1 ? textos.clientes.estadoCambiado(objetivo[0].nombre, etiqueta) : textos.clientes.estadosCambiados(n, etiqueta)));
+        }}
+      />
       <ConfirmDialog
         open={!!noEliminable}
         title="Este cliente no se puede eliminar"
-        confirmLabel="Marcar como Inactivo"
+        confirmLabel={`Marcar como ${etiquetaEstadoCliente("Inactivo")}`}
         tone="neutral"
         loading={marcandoInactivo}
         onConfirm={() => void marcarInactivo()}

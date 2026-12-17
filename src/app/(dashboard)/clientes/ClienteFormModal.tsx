@@ -10,6 +10,7 @@ import { Field, Input, Row, Textarea } from "@/components/ui/form";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { montoANumero, numeroAMonto } from "@/lib/money";
 import { CLIENTE_ESTADOS } from "@/lib/constants";
+import { etiquetaEstadoCliente } from "@/lib/textos";
 import { parseCSVFirstRow } from "@/lib/csv";
 import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/hooks/use-form-draft";
 import { clienteAdjuntosApi } from "@/services/api/cliente-adjuntos-service";
@@ -59,7 +60,7 @@ const emptyForm: FormState = {
   emails: [],
 };
 
-const ESTADO_OPTIONS = CLIENTE_ESTADOS.map((e) => ({ value: e, label: e }));
+const ESTADO_OPTIONS = CLIENTE_ESTADOS.map((e) => ({ value: e, label: etiquetaEstadoCliente(e) }));
 
 export function ClienteFormModal({
   open,
@@ -326,7 +327,7 @@ export function ClienteFormModal({
             </Field>
           </div>
           {editing && (
-            // Un cliente nuevo siempre entra como "Activo" -- el estado (Prospecto/Inactivo) solo
+            // Un cliente nuevo siempre entra como "Activo" -- el estado (Prospecto/Pausado) solo
             // se decide después, al editarlo, no en el momento de registrarlo (Alicia 2026-09-18,
             // "ya sabemos que va a quedar activo, no hace falta decirlo").
             <Field label="Estado">
