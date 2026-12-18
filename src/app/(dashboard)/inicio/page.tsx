@@ -198,7 +198,7 @@ export default function InicioPage() {
               role="radio"
               aria-checked={alcance === a}
               onClick={() => cambiarAlcance(a)}
-              className={`rounded-[3px] px-3 py-1.5 text-[13px] font-medium transition-colors ${alcance === a ? "bg-success-light text-success shadow-sm" : "text-text-2 hover:text-text"}`}
+              className={`rounded-[3px] px-3 py-1.5 text-[13px] font-medium transition-colors ${alcance === a ? "bg-surface text-text shadow-sm" : "text-text-2 hover:text-text"}`}
             >
               {a === "mios" ? t.alcanceMios : t.alcanceEquipo}
             </button>
