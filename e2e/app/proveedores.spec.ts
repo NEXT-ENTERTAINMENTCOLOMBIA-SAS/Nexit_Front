@@ -86,4 +86,27 @@ test.describe("Proveedores", () => {
     await page.getByRole("button", { name: "Agregar contacto a «Catering La Mesa»" }).click();
     await expect(page.getByRole("dialog").filter({ hasText: "Editar proveedor" }).last()).toBeVisible();
   });
+
+  test("calificar con estrellas desde la tarjeta, sin abrirla, quitar y deshacer", async ({ page, entrarComo, api }) => {
+    const prov = api.datos.proveedores.find((p) => p.id === "prov-catering")!;
+    Object.assign(prov, { score: null });
+    const score = () => api.datos.proveedores.find((p) => p.id === "prov-catering")?.score;
+    await entrarComo("miembro", "/proveedores");
+    const estrellas = page.getByRole("group", { name: "Calificación de «Catering La Mesa»" });
+    await estrellas.getByRole("button", { name: /con 4 de 5/ }).click();
+    await expect(aviso(page, "«Catering La Mesa» quedó con 4 de 5 estrellas")).toBeVisible();
+    await expect(page.getByText("Ctrl+Z")).toHaveCount(0);
+    expect(score()).toBe(4);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Deshacer" }).click();
+    await expect.poll(score).toBe(null);
+    // Con teclado, y la misma estrella otra vez la quita.
+    await estrellas.getByRole("button", { name: /con 2 de 5/ }).press("Enter");
+    await expect.poll(score).toBe(2);
+    await expect(estrellas.getByRole("button", { name: /con 2 de 5/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(estrellas).toHaveAttribute("aria-busy", "false");
+    await estrellas.getByRole("button", { name: /con 2 de 5/ }).press("Enter");
+    await expect.poll(score).toBe(null);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 });

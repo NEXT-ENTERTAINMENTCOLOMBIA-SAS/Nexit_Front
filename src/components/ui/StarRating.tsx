@@ -29,3 +29,51 @@ export function StarRatingInput({ value, onChange }: { value: number; onChange: 
     </div>
   );
 }
+
+/**
+ * Calificación directa en una tarjeta o fila, sin abrir el registro: un clic guarda. Otro clic en la
+ * misma estrella la quita (null). Los clics no llegan a la tarjeta, que abriría el detalle.
+ */
+export function StarRatingRapida({
+  value,
+  onCalificar,
+  etiqueta,
+  etiquetaEstrella,
+  guardando = false,
+}: {
+  value: number | null | undefined;
+  onCalificar: (n: number | null) => void;
+  etiqueta: string;
+  etiquetaEstrella: (n: number) => string;
+  guardando?: boolean;
+}) {
+  const actual = value ?? 0;
+  return (
+    <div
+      role="group"
+      aria-label={etiqueta}
+      aria-busy={guardando}
+      className={`flex items-center ${guardando ? "opacity-60" : ""}`}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.stopPropagation()}
+    >
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          // aria-disabled y no disabled: así no se pierde el foco del teclado mientras se guarda.
+          aria-disabled={guardando}
+          onClick={() => {
+            if (!guardando) onCalificar(n === actual ? null : n);
+          }}
+          aria-label={etiquetaEstrella(n)}
+          aria-pressed={n === actual}
+          title={`${n} de 5`}
+          className="group/estrella flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-md)] border-none bg-transparent p-0 hover:bg-success-light"
+        >
+          <Star size={15} strokeWidth={1.5} fill={n <= actual ? "#00A85A" : "none"} stroke={n <= actual ? "#00A85A" : "#9C9992"} className="group-hover/estrella:stroke-[#00A85A]" aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
+}

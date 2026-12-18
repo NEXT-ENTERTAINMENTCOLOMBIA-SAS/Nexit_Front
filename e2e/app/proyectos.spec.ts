@@ -151,12 +151,12 @@ test.describe("Proyectos", () => {
     expect(api.datos.proyectos.find((p) => p.id === "proy-feria")?.estadoId).toBe("est-plan");
   });
 
-  test("tabla con teclado: J/K, S y Enter", async ({ page, entrarComo, api }) => {
+  test("tabla con teclado: flechas, S y Enter", async ({ page, entrarComo, api }) => {
     await entrarComo("miembro", "/proyectos");
     await expect(page.getByRole("table")).toContainText("Feria Café Andino");
     await page.getByRole("heading", { level: 1 }).click();
-    await page.keyboard.press("j");
-    await page.keyboard.press("k");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
     const activa = page.locator("tbody tr[tabindex='0']");
     const nombre = (await activa.getAttribute("aria-label")) ?? "";
     await page.keyboard.press("s");

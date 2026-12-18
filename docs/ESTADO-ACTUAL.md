@@ -7,12 +7,13 @@
 
 ## Vistas rapidas (2026-12-17, rama `feat/vistas-rapidas`, sin push)
 
-- `/inicio` es la pagina de entrada: saludo, cifras de la semana, "Para resolver", Mis tareas (guardadas solo en
+- `/inicio` es la pagina de entrada: saludo, cifras de la semana, "Para resolver" (flechas y Enter), Mis tareas (guardadas solo en
   este navegador) y proximos eventos; "Mis proyectos" / "Todo el equipo".
 - Proyectos: solo Tabla y Tablero (se quitaron Tarjetas y Vistas guardadas). Estado, Project Manager y proveedor se
   cambian desde la fila, con seleccion multiple, atajos de una tecla (se apagan en el riel) y Deshacer (Ctrl+Z).
   Tablero: "Mover a…" con boton o tecla M, sin arrastrar.
 - Clientes y proveedores: estado desde la tarjeta o la fila, seleccion multiple y "+ Contacto".
+  Proveedores: calificacion con estrellas desde la tarjeta.
 - Cliente "Inactivo" se muestra como "Pausado". Solo interfaz: el back sigue guardando `Inactivo`.
 - Pendiente en el back: renombrar el valor a `Pausado` (migracion, validadores, importar/exportar); endpoints de
   tareas, de pendientes y de actualizacion en lote (hoy se manda un PUT por registro).

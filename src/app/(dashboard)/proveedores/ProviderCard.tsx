@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { Avatar, Badge, CountryBadge, Stars, Tag } from "@/components/ui/primitives";
 import { BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
+import { StarRatingRapida } from "@/components/ui/StarRating";
 import { textos } from "@/lib/textos";
 import { PROVIDER_STATUS_COLORS, statusColor } from "@/lib/constants";
 import { useCatalogosStore } from "@/store/catalogos-store";
@@ -18,6 +19,8 @@ export function ProviderCard({
   onSeleccionar,
   onCambiarEstado,
   onAgregarContacto,
+  onCalificar,
+  calificando = false,
 }: {
   provider: Proveedor;
   onOpen: () => void;
@@ -26,6 +29,8 @@ export function ProviderCard({
   onSeleccionar?: () => void;
   onCambiarEstado?: (ancla: HTMLElement) => void;
   onAgregarContacto?: () => void;
+  onCalificar?: (score: number | null) => void;
+  calificando?: boolean;
 }) {
   const { paises, categoriasProveedor, regionesPorPais, ciudadesPorRegion } = useCatalogosStore();
   const sc = statusColor(PROVIDER_STATUS_COLORS, provider.estado);
@@ -52,7 +57,7 @@ export function ProviderCard({
             <span className="truncate">{ubicacion || paisNombre || "Sin ubicación"}</span>
           </div>
         </div>
-        {typeof provider.score === "number" && <Stars n={provider.score} size={12} />}
+        {!onCalificar && typeof provider.score === "number" && <Stars n={provider.score} size={12} />}
         {onSeleccionar && (
           <CasillaSeleccion
             marcada={seleccionado}
@@ -72,6 +77,17 @@ export function ProviderCard({
           </Badge>
         )}
         {categoriaNombre && <Tag>{categoriaNombre}</Tag>}
+        {onCalificar && (
+          <span className="-mr-1 ml-auto">
+            <StarRatingRapida
+              value={provider.score}
+              onCalificar={onCalificar}
+              guardando={calificando}
+              etiqueta={textos.proveedores.calificar(provider.nombre)}
+              etiquetaEstrella={(n) => textos.proveedores.calificarCon(provider.nombre, n)}
+            />
+          </span>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">

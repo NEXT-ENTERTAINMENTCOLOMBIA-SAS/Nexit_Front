@@ -26,7 +26,7 @@ type Menu = { tipo: "estado" | "pm" | "proveedor"; ids: string[]; ancla: HTMLEle
 
 /**
  * Tabla de proyectos con edición sin abrir el registro (2026-12-17, aprobado por Alicia):
- * - J/K para moverse por las filas, Enter abre la ficha.
+ * - Flechas arriba y abajo para moverse por las filas, Enter abre la ficha.
  * - Estado: clic en la píldora o S → menú con números.
  * - Project Manager (P, solo administradores: el back rechaza a los demás) y proveedor (V).
  * - X o la casilla seleccionan varias filas; la barra de abajo aplica estado, PM o proveedor a todas.
@@ -68,9 +68,13 @@ export function ProyectosTabla({
   const seleccionados = proyectos.filter((p) => seleccion.has(p.id));
   const estadoNombre = (id: string) => estados.find((e) => e.id === id)?.nombre ?? "—";
 
+  /** Devuelve false cuando la flecha no es de la tabla: foco en otro control, o ya en el extremo (la página se desplaza). */
   function mover(delta: number) {
-    if (proyectos.length === 0) return;
-    const n = Math.max(0, Math.min(proyectos.length - 1, i + delta));
+    const foco = document.activeElement;
+    const dentro = filas.current.some((f) => f?.contains(foco));
+    if (proyectos.length === 0 || (!dentro && foco && foco !== document.body)) return false;
+    const n = dentro ? i + delta : i;
+    if (n < 0 || n >= proyectos.length) return false;
     setActiva(n);
     filas.current[n]?.focus();
   }
@@ -89,18 +93,23 @@ export function ProyectosTabla({
     if (objetivo.length === 0) return;
     const fila = filas.current[i];
     const anclaPorDefecto = seleccionados.length > 0 ? barraRef.current : (fila?.querySelector<HTMLElement>(`[data-celda="${tipo}"]`) ?? fila);
-    // Abierto con su tecla, al cerrar el foco vuelve a la fila para seguir con J/K/Enter.
+    // Abierto con su tecla, al cerrar el foco vuelve a la fila para seguir con las flechas y Enter.
     setMenu({ tipo, ids: objetivo.map((p) => p.id), ancla: ancla ?? anclaPorDefecto ?? null, foco: ancla ? undefined : seleccionados.length > 0 ? undefined : fila });
   }
 
   useAtajos({
-    j: () => mover(1),
-    k: () => mover(-1),
-    enter: () => proyectos[i] && onOpen(proyectos[i]),
+    arrowdown: () => mover(1),
+    arrowup: () => mover(-1),
+    enter: () => {
+      if (document.activeElement !== filas.current[i] || !proyectos[i]) return false;
+      onOpen(proyectos[i]);
+    },
     s: () => abrir("estado"),
     p: () => abrir("pm"),
     v: () => abrir("proveedor"),
-    x: () => proyectos[i] && alternar(proyectos[i].id),
+    x: () => {
+      if (proyectos[i]) alternar(proyectos[i].id);
+    },
     escape: () => setSeleccion(new Set()),
   });
 
@@ -212,7 +221,6 @@ export function ProyectosTabla({
                       {pm ?? (
                         <>
                           {textos.comun.asignar}
-                          <kbd className="font-mono text-[10px] text-text-3">P</kbd>
                         </>
                       )}
                     </button>

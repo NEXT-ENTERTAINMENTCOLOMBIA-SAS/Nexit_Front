@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { create } from "zustand";
 
 /**
- * Atajos de una sola tecla (J, K, S, P, V, X, M, A, números…). WCAG 2.1.4 pide que se puedan
+ * Atajos de una sola tecla (S, P, V, X, M, números…). WCAG 2.1.4 pide que se puedan
  * desactivar: quien dicta por voz o pulsa teclas sin querer los apaga desde el menú de la cuenta, y la
  * preferencia queda guardada en este navegador. Los atajos con Ctrl (Ctrl+K, Ctrl+Z) no dependen de esto.
  */
@@ -57,12 +57,14 @@ function hayCapaAbierta(): boolean {
   );
 }
 
-export type MapaAtajos = Record<string, (e: KeyboardEvent) => void>;
+/** Si la función devuelve `false`, la tecla no se consume (p. ej. flecha abajo en la última fila: la página baja). */
+export type MapaAtajos = Record<string, (e: KeyboardEvent) => void | boolean>;
 
 /**
  * Escucha atajos de una tecla mientras `habilitado` sea true. Las claves del mapa son `e.key` en
- * minúsculas ("j", "s", "enter", "1"…). No se disparan con Ctrl/Alt/⌘, dentro de un campo de texto,
- * con un modal o menú abierto, ni con los atajos desactivados.
+ * minúsculas ("s", "arrowdown", "enter", "1"…). No se disparan con Ctrl/Alt/⌘, dentro de un campo de texto,
+ * con un modal o menú abierto. Desactivar los atajos apaga las letras, números y símbolos; las flechas,
+ * Enter y Escape siguen, porque son la navegación normal.
  */
 export function useAtajos(mapa: MapaAtajos, habilitado = true) {
   const ref = useRef(mapa);
@@ -74,15 +76,14 @@ export function useAtajos(mapa: MapaAtajos, habilitado = true) {
     if (!habilitado) return;
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!useAtajosStore.getState().activos) return;
+      if (e.key.length === 1 && !useAtajosStore.getState().activos) return;
       if (esCampoDeTexto(e.target) || hayCapaAbierta()) return;
       const tecla = e.key.toLowerCase();
       // Enter sobre un botón o enlace es "pulsarlo", no el atajo de la lista.
       if (tecla === "enter" && e.target instanceof HTMLElement && e.target.closest("button, a, [role='button']")) return;
       const fn = ref.current[tecla];
       if (!fn) return;
-      e.preventDefault();
-      fn(e);
+      if (fn(e) !== false) e.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

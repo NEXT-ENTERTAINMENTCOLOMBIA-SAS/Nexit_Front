@@ -37,12 +37,12 @@ function fechaDe(p: Proyecto, fmt: Intl.DateTimeFormat): string {
 }
 
 /** Qué tecla resuelve cada tipo de pendiente, y con qué texto. */
-const ACCION: Record<Pendiente["tipo"], { tecla: string; etiqueta: string }> = {
-  sinProveedor: { tecla: "V", etiqueta: t.accionAsignar },
-  sinPm: { tecla: "P", etiqueta: t.accionAsignar },
-  sinFecha: { tecla: "F", etiqueta: t.accionPonerFecha },
-  pago: { tecla: "$", etiqueta: t.accionRegistrarPago },
-  solicitud: { tecla: "Enter", etiqueta: t.accionDecidir },
+const ACCION: Record<Pendiente["tipo"], string> = {
+  sinProveedor: t.accionAsignar,
+  sinPm: t.accionAsignar,
+  sinFecha: t.accionPonerFecha,
+  pago: t.accionRegistrarPago,
+  solicitud: t.accionVer,
 };
 
 export default function InicioPage() {
@@ -143,31 +143,34 @@ export default function InicioPage() {
     }
   }
 
-  // --- Teclado: J/K por la lista, la tecla de cada acción sobre la fila activa ----------------------
+  // --- Teclado: flechas por la lista y Enter resuelve la fila activa --------------------------------
   const [activa, setActiva] = useState(0);
   const filasRef = useRef<(HTMLLIElement | null)[]>([]);
   const activaSegura = Math.min(activa, Math.max(0, pendientes.length - 1));
-  const tareaRef = useRef<HTMLInputElement>(null);
 
+  /** El foco está en la lista, o en ninguna parte (página recién abierta): ahí las flechas son de la lista. */
+  function enLista() {
+    const el = document.activeElement;
+    return !el || el === document.body || filasRef.current.some((f) => f?.contains(el));
+  }
   function mover(delta: number) {
-    if (pendientes.length === 0) return;
-    const i = Math.max(0, Math.min(pendientes.length - 1, activaSegura + delta));
+    if (pendientes.length === 0 || !enLista()) return false;
+    const dentro = filasRef.current.some((f) => f?.contains(document.activeElement));
+    // La primera flecha entra a la lista; en los extremos la tecla vuelve a desplazar la página.
+    const i = dentro ? activaSegura + delta : activaSegura;
+    if (i < 0 || i >= pendientes.length) return false;
     setActiva(i);
     filasRef.current[i]?.focus();
   }
-  function actuar(tipo: Pendiente["tipo"]) {
-    const item = pendientes[activaSegura];
-    if (item?.tipo === tipo) resolver(item, filasRef.current[activaSegura]?.querySelector("button") ?? null);
-  }
   useAtajos({
-    j: () => mover(1),
-    k: () => mover(-1),
-    v: () => actuar("sinProveedor"),
-    p: () => actuar("sinPm"),
-    f: () => actuar("sinFecha"),
-    $: () => actuar("pago"),
-    enter: () => actuar("solicitud"),
-    a: () => tareaRef.current?.focus(),
+    arrowdown: () => mover(1),
+    arrowup: () => mover(-1),
+    enter: () => {
+      const fila = filasRef.current[activaSegura];
+      const item = pendientes[activaSegura];
+      if (!item || !fila || document.activeElement !== fila) return false;
+      resolver(item, fila.querySelector("button"));
+    },
   });
 
   // --- Textos de cabecera --------------------------------------------------------------------------
@@ -180,11 +183,11 @@ export default function InicioPage() {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="mb-5">
           <div className="mb-1 font-mono text-[11px] uppercase tracking-widest text-text-3">{t.eyebrow(fechaLarga.format(hoy))}</div>
           <h1 className={styles.h1}>
             {t.saludo(hoy.getHours())}
-            {nombre ? `, ${nombre}` : ""}. {cargando ? "" : t.resumen(pendientes.length)}
+            {nombre ? `, ${nombre}` : ""}
           </h1>
         </div>
         <div role="radiogroup" aria-label={t.alcanceAyuda} className="mb-5 inline-flex rounded-[var(--radius-lg)] border border-border bg-gray-light p-0.5">
@@ -195,7 +198,7 @@ export default function InicioPage() {
               role="radio"
               aria-checked={alcance === a}
               onClick={() => cambiarAlcance(a)}
-              className={`rounded-[3px] px-3 py-1.5 text-[13px] font-medium transition-colors ${alcance === a ? "bg-surface text-text shadow-sm" : "text-text-2 hover:text-text"}`}
+              className={`rounded-[3px] px-3 py-1.5 text-[13px] font-medium transition-colors ${alcance === a ? "bg-success-light text-success shadow-sm" : "text-text-2 hover:text-text"}`}
             >
               {a === "mios" ? t.alcanceMios : t.alcanceEquipo}
             </button>
@@ -240,8 +243,11 @@ export default function InicioPage() {
           <div className="grid grid-cols-1 gap-3.5 min-[1001px]:grid-cols-[1.6fr_1fr]">
             <section aria-labelledby="para-resolver" className="flex min-h-[320px] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
-                <h2 id="para-resolver" className="text-[15px] font-semibold">
+                <h2 id="para-resolver" className="flex items-center gap-2 text-[15px] font-semibold">
                   {t.paraResolver}
+                  {!cargando && pendientes.length > 0 && (
+                    <span className="rounded-[20px] bg-success-light px-2 py-[2px] text-[11.5px] font-semibold text-success">{pendientes.length}</span>
+                  )}
                 </h2>
                 <span className="text-[12px] text-text-3">{t.paraResolverAyuda}</span>
               </div>
@@ -271,7 +277,7 @@ export default function InicioPage() {
             </section>
 
             <div className="flex min-h-0 flex-col gap-3.5">
-              <MisTareas usuarioId={user?.id ?? "anonimo"} inputRef={tareaRef} />
+              <MisTareas usuarioId={user?.id ?? "anonimo"} />
 
               <section aria-labelledby="proximos-eventos" className="flex-1 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface">
                 <div className="flex items-center justify-between px-4 py-3.5">
@@ -386,7 +392,6 @@ function FilaPendiente({
   onResolver: (ancla: HTMLElement | null) => void;
 }) {
   const p = item.proyecto;
-  const accion = ACCION[item.tipo];
   const titulo =
     item.tipo === "solicitud"
       ? t.solicitud(item.solicitud?.entidadNombre ?? item.solicitud?.tipoEntidad ?? "")
@@ -400,7 +405,7 @@ function FilaPendiente({
   const fecha = p ? (diaEvento(p) !== null ? t.eventoEl(fechaDe(p, fechaCorta)) : t.sinFechaEvento) : "";
   const detalle =
     item.tipo === "solicitud" ? t.solicitudDetalle : item.tipo === "pago" ? [cliente, formatMoney(p!.valor, p!.moneda)].filter(Boolean).join(" · ") : [cliente, fecha || estado].filter(Boolean).join(" · ");
-  const etiqueta = item.tipo === "sinPm" && !puedeAsignarPm ? t.accionAbrir : accion.etiqueta;
+  const etiqueta = item.tipo === "sinPm" && !puedeAsignarPm ? t.accionAbrir : ACCION[item.tipo];
 
   return (
     <li
@@ -419,11 +424,9 @@ function FilaPendiente({
         type="button"
         tabIndex={activa ? 0 : -1}
         onClick={(e) => onResolver(e.currentTarget)}
-        aria-keyshortcuts={accion.tecla === "Enter" ? "Enter" : accion.tecla}
-        className={`inline-flex h-7 flex-shrink-0 items-center gap-2 rounded-[var(--radius-md)] border bg-surface px-2.5 text-[12px] font-semibold transition-colors hover:border-text ${activa ? "border-text" : "border-border"}`}
+        className={`inline-flex h-7 flex-shrink-0 items-center gap-2 rounded-[var(--radius-md)] border bg-surface px-2.5 text-[12px] font-semibold transition-colors hover:border-text ${activa ? "border-success text-success" : "border-border"}`}
       >
         {etiqueta}
-        <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-border border-b-2 px-1 font-mono text-[10.5px] font-medium text-text-2">{accion.tecla}</kbd>
       </button>
     </li>
   );

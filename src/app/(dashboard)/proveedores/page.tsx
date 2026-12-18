@@ -125,6 +125,17 @@ export default function ProveedoresPage() {
       return n;
     });
   }
+  // Estrellas desde la tarjeta. Mientras guarda se ignoran más clics: irían con la versión anterior y darían conflicto.
+  const [calificandoId, setCalificandoId] = useState<string | null>(null);
+  async function calificar(p: Proveedor, score: number | null) {
+    if (calificandoId) return;
+    setCalificandoId(p.id);
+    try {
+      await cambiar([p], () => ({ score }), () => textos.proveedores.calificado(p.nombre, score));
+    } finally {
+      setCalificandoId(null);
+    }
+  }
   function abrirAgregarContacto(p: Proveedor) {
     setEditing(p);
     setFormOpen(true);
@@ -529,6 +540,8 @@ export default function ProveedoresPage() {
                   onSeleccionar={() => alternarSeleccion(p.id)}
                   onCambiarEstado={(ancla) => setMenuEstado({ ids: [p.id], ancla })}
                   onAgregarContacto={() => abrirAgregarContacto(p)}
+                  onCalificar={(score) => void calificar(p, score)}
+                  calificando={calificandoId === p.id}
                 />
               ))}
             </div>

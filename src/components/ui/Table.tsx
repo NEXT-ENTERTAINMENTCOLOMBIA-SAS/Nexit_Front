@@ -36,7 +36,7 @@ export function Th({ children, className }: { children: ReactNode; className?: s
   return <th className={`px-4 py-[11px] font-medium ${className ?? ""}`}>{children}</th>;
 }
 
-/** `activa` marca la fila donde está el cursor de teclado (J/K) y `seleccionada` la que está en la
+/** `activa` marca la fila donde está el cursor de teclado (flechas) y `seleccionada` la que está en la
  * selección múltiple; el resto de atributos (tabIndex, onKeyDown, aria-*) pasan directo al `<tr>`. */
 export function Tr({
   onClick,

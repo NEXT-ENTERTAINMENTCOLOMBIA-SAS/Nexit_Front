@@ -41,7 +41,7 @@ test.describe("Acceso", () => {
     await page.getByPlaceholder("Tu contraseña").fill(CLAVE);
     await page.getByPlaceholder("Tu contraseña").press("Enter");
     await expect(page).toHaveURL(/\/inicio$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Buenos días|Buenas tardes|Buenas noches), Sara\./);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Buenos días|Buenas tardes|Buenas noches), Sara$/);
   });
 
   test("con código: el incorrecto avisa y el correcto entra", async ({ page, api }) => {

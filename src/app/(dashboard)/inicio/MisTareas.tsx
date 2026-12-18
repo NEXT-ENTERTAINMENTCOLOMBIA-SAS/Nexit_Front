@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { textos } from "@/lib/textos";
 
@@ -37,7 +37,7 @@ function escribir(usuarioId: string, tareas: Tarea[]) {
   }
 }
 
-export function MisTareas({ usuarioId, inputRef }: { usuarioId: string; inputRef: RefObject<HTMLInputElement | null> }) {
+export function MisTareas({ usuarioId }: { usuarioId: string }) {
   const [tareas, setTareas] = useState<Tarea[]>([]);
   const [nueva, setNueva] = useState("");
 
@@ -67,34 +67,36 @@ export function MisTareas({ usuarioId, inputRef }: { usuarioId: string; inputRef
         <h2 id="mis-tareas" className="text-[15px] font-semibold">
           {t.misTareas}
         </h2>
-        <span className="rounded-[20px] bg-gray-light px-2 py-[3px] text-[11px] font-medium text-text-2" title={t.misTareasAyuda}>
+        <span className="rounded-[20px] bg-success-light px-2 py-[3px] text-[11px] font-medium text-success" title={t.misTareasAyuda}>
           {t.misTareasSoloTu}
-        </span>
-        <span className="ml-auto text-[12px] text-text-3">
-          <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-border border-b-2 px-1 font-mono text-[10.5px] text-text-2">A</kbd> agregar
         </span>
       </div>
       <form
-        className="mx-4 mb-2.5 flex h-9 items-center gap-2 rounded-[var(--radius-md)] border border-border px-2.5 focus-within:border-text"
+        className="mx-4 mb-2.5 flex h-9 items-center gap-2 rounded-[var(--radius-md)] border border-border pl-2.5 pr-1 focus-within:border-success"
         onSubmit={(e) => {
           e.preventDefault();
           agregar();
         }}
       >
-        <Plus size={14} strokeWidth={2} className="flex-shrink-0 text-text-3" aria-hidden />
         <input
-          ref={inputRef}
           value={nueva}
           onChange={(e) => setNueva(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") (e.target as HTMLInputElement).blur();
           }}
           aria-label={t.misTareasNueva}
-          aria-keyshortcuts="A"
           placeholder={t.misTareasPlaceholder}
           maxLength={200}
-          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-text-3"
+          className="min-w-0 flex-1 bg-transparent text-[13px] !outline-none placeholder:text-text-3"
         />
+        <button
+          type="submit"
+          aria-label={t.misTareasAgregar}
+          title={t.misTareasAgregar}
+          className="flex h-7 w-7 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-md)] text-success hover:bg-success-light"
+        >
+          <Plus size={16} strokeWidth={2.2} aria-hidden />
+        </button>
       </form>
       {ordenadas.length === 0 ? (
         <p className="px-4 pb-4 text-[12.5px] text-text-3">{t.misTareasVacio}</p>
@@ -107,7 +109,7 @@ export function MisTareas({ usuarioId, inputRef }: { usuarioId: string; inputRef
                 checked={tarea.hecha}
                 onChange={() => guardar(tareas.map((x) => (x.id === tarea.id ? { ...x, hecha: !x.hecha } : x)))}
                 aria-label={t.misTareasHecha(tarea.texto)}
-                className="h-[15px] w-[15px] flex-shrink-0 cursor-pointer accent-[var(--text)]"
+                className="h-[15px] w-[15px] flex-shrink-0 cursor-pointer accent-[var(--success)]"
               />
               <span className={`min-w-0 flex-1 truncate ${tarea.hecha ? "text-text-3 line-through" : ""}`} title={tarea.texto}>
                 {tarea.texto}
