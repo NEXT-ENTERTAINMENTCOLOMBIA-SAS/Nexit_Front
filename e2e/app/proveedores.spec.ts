@@ -125,4 +125,16 @@ test.describe("Proveedores", () => {
     await page.getByRole("button", { name: "Deshacer" }).click();
     await expect.poll(cats).toEqual(["cat-catering", "cat-sonido"]);
   });
+
+  test("la tarjeta de arriba dice «Pausados» y cuenta y filtra los pausados, no los bloqueados", async ({ page, entrarComo, api }) => {
+    api.datos.proveedores[0].estado = "Pausado";
+    api.datos.proveedores[1].estado = "Bloqueado";
+    await entrarComo("admin", "/proveedores");
+    await expect(page.getByText("Inactivos")).toHaveCount(0);
+    const tarjeta = page.getByTitle("Ver solo los proveedores pausados");
+    await expect(tarjeta).toHaveText("Pausados1");
+    await tarjeta.click();
+    await expect(page.getByText(String(api.datos.proveedores[0].nombre)).first()).toBeVisible();
+    await expect(page.getByText(String(api.datos.proveedores[1].nombre))).toHaveCount(0);
+  });
 });

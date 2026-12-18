@@ -297,11 +297,11 @@ export default function ProveedoresPage() {
 
   const stats = useMemo(() => {
     const total = providers.length;
-    const inactivos = providers.filter((p) => p.estado === "Bloqueado").length;
+    const pausados = providers.filter((p) => p.estado === "Pausado").length;
     const paisesCount = new Set(providers.map((p) => p.paisId).filter(Boolean)).size;
     const conScore = providers.filter((p) => typeof p.score === "number");
     const avg = conScore.length ? conScore.reduce((a, b) => a + (b.score ?? 0), 0) / conScore.length : 0;
-    return { total, inactivos, paisesCount, avg };
+    return { total, pausados, paisesCount, avg };
   }, [providers]);
 
   const chips: FilterChip[] = [
@@ -447,13 +447,13 @@ export default function ProveedoresPage() {
         <StatCard n={stats.total} label="Total de proveedores" />
         <button
           type="button"
-          onClick={() => setFiltEstado((v) => (v === "Bloqueado" ? "" : "Bloqueado"))}
-          title="Ver solo los proveedores inactivos"
+          onClick={() => setFiltEstado((v) => (v === "Pausado" ? "" : "Pausado"))}
+          title="Ver solo los proveedores pausados"
           className="min-h-[80px] cursor-pointer rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3.5 text-left transition-colors hover:border-text"
         >
-          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-text-3">Inactivos</div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.03em]" style={{ color: "var(--red)" }}>
-            {stats.inactivos}
+          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-text-3">Pausados</div>
+          <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.03em]">
+            {stats.pausados}
           </div>
         </button>
         <StatCard n={stats.paisesCount} label="Países donde trabajamos" />
