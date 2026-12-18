@@ -109,4 +109,20 @@ test.describe("Proveedores", () => {
     await expect.poll(score).toBe(null);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
+
+  test("cambiar la categoría de varios a la vez y deshacer", async ({ page, entrarComo, api }) => {
+    const cats = () => api.datos.proveedores.map((p) => p.categoriaId).sort();
+    await entrarComo("admin", "/proveedores");
+    await page.getByRole("button", { name: "Tabla" }).click();
+    await page.getByRole("checkbox", { name: "Seleccionar todos" }).check();
+    await page.getByRole("toolbar", { name: "2 seleccionados" }).getByRole("button", { name: "Categoría" }).click();
+    await page.locator("[data-menu-rapido]").getByRole("textbox").fill("sonido");
+    await page.keyboard.press("Enter");
+    // Solo cambia el que no era ya de esa categoría.
+    await expect(aviso(page, "«Catering La Mesa» pasó a Sonido")).toBeVisible();
+    expect(cats()).toEqual(["cat-sonido", "cat-sonido"]);
+    await expect(page.getByRole("toolbar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Deshacer" }).click();
+    await expect.poll(cats).toEqual(["cat-catering", "cat-sonido"]);
+  });
 });

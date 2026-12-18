@@ -106,6 +106,8 @@ export default function ProveedoresPage() {
   // Cambiar estado sin abrir el proveedor (2026-12-17): uno desde su píldora, o varios seleccionados.
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [menuEstado, setMenuEstado] = useState<{ ids: string[]; ancla: HTMLElement | null } | null>(null);
+  // Cambiar la categoría de varios a la vez: sirve para unificar categorías sin editar uno por uno.
+  const [menuCategoria, setMenuCategoria] = useState<{ ids: string[]; ancla: HTMLElement | null } | null>(null);
   const barraRef = useRef<HTMLDivElement>(null);
   const guardarProveedor = useCallback(
     (p: Proveedor, cambios: Partial<ProveedorInput>) => updateProvider(p.id, { ...sinMetadatos(p, ["colaboradores"] as const), ...cambios } as ProveedorInput),
@@ -642,7 +644,23 @@ export default function ProveedoresPage() {
 
       <BarraSeleccion ref={barraRef} cuantos={seleccion.size} onQuitar={() => setSeleccion(new Set())}>
         <BotonBarra onClick={() => setMenuEstado({ ids: [...seleccion], ancla: barraRef.current })}>Estado</BotonBarra>
+        <BotonBarra onClick={() => setMenuCategoria({ ids: [...seleccion], ancla: barraRef.current })}>{textos.proveedores.categoria}</BotonBarra>
       </BarraSeleccion>
+      <MenuRapido
+        abierto={!!menuCategoria}
+        ancla={menuCategoria?.ancla ?? null}
+        titulo={textos.proveedores.cambiarCategoria(menuCategoria?.ids.length ?? 1)}
+        buscable
+        opciones={categoriasProveedor.map((c) => ({ value: c.id, label: c.nombre }))}
+        onCerrar={() => setMenuCategoria(null)}
+        onElegir={(categoriaId) => {
+          const objetivo = providers.filter((p) => menuCategoria?.ids.includes(p.id) && p.categoriaId !== categoriaId);
+          const nombre = categoriasProveedor.find((c) => c.id === categoriaId)?.nombre ?? "";
+          setSeleccion(new Set());
+          if (objetivo.length === 0) return;
+          void cambiar(objetivo, () => ({ categoriaId }), (n) => textos.proveedores.categoriaCambiada(n, objetivo[0].nombre, nombre));
+        }}
+      />
       <MenuRapido
         abierto={!!menuEstado}
         ancla={menuEstado?.ancla ?? null}
