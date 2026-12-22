@@ -14,6 +14,14 @@ describe("money", () => {
     expect(mostrarMonto("2500.75")).toBe("2.500,75");
     expect(mostrarMonto("")).toBe("");
   });
+  it("en pesos mexicanos la coma son miles y el punto decimales", () => {
+    // Escrito tecla por tecla, como en el campo: el texto se vuelve a formatear en cada paso.
+    let limpio = "";
+    for (const tecla of "1,500,000.50") limpio = limpiarMonto(mostrarMonto(limpio, "MXN") + tecla, "MXN");
+    expect(limpio).toBe("1500000.50");
+    expect(mostrarMonto(limpio, "MXN")).toBe("1,500,000.50");
+    expect(formatMoney(1500000.5, "MXN")).toMatch(/MXN.1,500,000\.50/);
+  });
   it("convierte de ida y vuelta", () => {
     expect(montoANumero("1500000")).toBe(1500000);
     expect(montoANumero("")).toBeNull();

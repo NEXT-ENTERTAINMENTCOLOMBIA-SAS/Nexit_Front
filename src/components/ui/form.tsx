@@ -80,7 +80,7 @@ export function Field({
         </span>
       </label>
       {control}
-      {hint}
+      {typeof hint === "string" ? <p className="mt-1.5 text-xs text-text-3">{hint}</p> : hint}
       {error && <div id={errorId} className="mt-1 text-xs text-red">{error}</div>}
     </div>
   );

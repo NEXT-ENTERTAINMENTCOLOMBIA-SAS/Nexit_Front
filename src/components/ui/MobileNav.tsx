@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { LogOut, Menu } from "lucide-react";
-import { MOBILE_NAV_MORE, MOBILE_NAV_PRIMARY } from "@/lib/nav-items";
+import { MOBILE_NAV_MORE, MOBILE_NAV_PRIMARY, navPara } from "@/lib/nav-items";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { useAuthStore } from "@/store/auth-store";
 import { useRolLabels } from "@/store/config-store";
@@ -111,7 +111,7 @@ export function MobileNav() {
               <div aria-hidden className="mx-auto mb-3.5 h-1 w-[38px] rounded-full bg-border-strong" />
 
               <div className="flex flex-col gap-1">
-                {MOBILE_NAV_MORE.map((item) => {
+                {navPara(MOBILE_NAV_MORE, user?.rol).map((item) => {
                   const Icon = item.icon;
                   return (
                     <Link
@@ -129,7 +129,7 @@ export function MobileNav() {
                 {user && (
                   <>
                     <div className="mt-2.5 flex items-center gap-2.5 border-t border-border pt-3.5">
-                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green text-[12px] font-semibold text-text">
+                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green text-[12px] font-semibold text-ink">
                         {user.initials}
                       </span>
                       <div className="min-w-0 flex-1">

@@ -99,7 +99,7 @@ export interface Pendiente {
 const PESO = { alta: 0, media: 1, baja: 2 } as const;
 
 /**
- * "Para resolver": lo que falta en los proyectos abiertos (proveedor, Project Manager, fecha), lo
+ * "Pendientes": lo que falta en los proyectos abiertos (proveedor, Project Manager, fecha), lo
  * facturado sin pago y las solicitudes de eliminación que esperan mi decisión. Urgente primero; dentro
  * de cada grupo, el evento más cercano primero.
  */

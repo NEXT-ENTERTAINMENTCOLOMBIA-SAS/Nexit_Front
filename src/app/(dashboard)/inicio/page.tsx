@@ -21,7 +21,6 @@ import { useProvidersStore } from "@/store/providers-store";
 import type { Proyecto, SolicitudEliminacion, UsuarioEquipo } from "@/types/api";
 import { useCambiosProyecto } from "../proyectos/use-cambios-proyecto";
 import { calcularIndicadores, calcularPendientes, diaEvento, estadoFacturado, filtrarAlcance, proximosEventos, solicitudesParaDecidir, type Alcance, type Pendiente } from "./derivar";
-import { MisTareas } from "./MisTareas";
 import styles from "@/styles/dashboard.module.css";
 
 const t = textos.inicio;
@@ -220,6 +219,7 @@ export default function InicioPage() {
             <Kpi
               etiqueta={t.kpiSinProveedor}
               valor={cargando ? "—" : ind.sinProveedor.length}
+              enCero={ind.sinProveedor.length === 0}
               detalle={ind.sinProveedor.slice(0, 2).map((p) => p.nombre).join(", ") || " "}
               color="var(--red)"
               href={`/proyectos?alerta=sinProveedor&vista=table${pmFiltro}`}
@@ -227,6 +227,7 @@ export default function InicioPage() {
             <Kpi
               etiqueta={t.kpiSinPm}
               valor={cargando ? "—" : ind.sinPm.length}
+              enCero={ind.sinPm.length === 0}
               detalle={ind.sinPm.slice(0, 2).map((p) => p.nombre).join(", ") || " "}
               color="var(--red)"
               href="/proyectos?alerta=sinPm&vista=table"
@@ -234,6 +235,7 @@ export default function InicioPage() {
             <Kpi
               etiqueta={t.kpiFacturadoSinPago}
               valor={cargando ? "—" : porCobrarTexto}
+              enCero={ind.facturadoSinPago.length === 0}
               detalle={t.kpiProyectos(ind.facturadoSinPago.length)}
               color="var(--amber)"
               href={facturado ? `/proyectos?estado=${facturado.id}&vista=table${pmFiltro}` : "/proyectos?vista=table"}
@@ -249,7 +251,7 @@ export default function InicioPage() {
                     <span className="rounded-[20px] bg-success-light px-2 py-[2px] text-[11.5px] font-semibold text-success">{pendientes.length}</span>
                   )}
                 </h2>
-                <span className="text-[12px] text-text-3">{t.paraResolverAyuda}</span>
+                <span className="text-[12px] text-text-3 max-[1000px]:hidden [@media(hover:none)]:hidden">{t.paraResolverAyuda}</span>
               </div>
               {cargando ? (
                 <div className="px-4 py-6 text-[13px] text-text-3">{textos.comun.cargando}</div>
@@ -277,8 +279,6 @@ export default function InicioPage() {
             </section>
 
             <div className="flex min-h-0 flex-col gap-3.5">
-              <MisTareas usuarioId={user?.id ?? "anonimo"} />
-
               <section aria-labelledby="proximos-eventos" className="flex-1 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface">
                 <div className="flex items-center justify-between px-4 py-3.5">
                   <h2 id="proximos-eventos" className="text-[15px] font-semibold">
@@ -355,8 +355,8 @@ export default function InicioPage() {
   );
 }
 
-/** Indicador que lleva a la lista de Proyectos ya filtrada. */
-function Kpi({ etiqueta, valor, detalle, color, href }: { etiqueta: string; valor: React.ReactNode; detalle: string; color?: string; href: string }) {
+/** Indicador que lleva a la lista de Proyectos ya filtrada. En cero no usa su color: el rojo parecía una alerta. */
+function Kpi({ etiqueta, valor, detalle, color, enCero = false, href }: { etiqueta: string; valor: React.ReactNode; detalle: string; color?: string; enCero?: boolean; href: string }) {
   return (
     <Link
       href={href}
@@ -364,7 +364,7 @@ function Kpi({ etiqueta, valor, detalle, color, href }: { etiqueta: string; valo
       className="flex min-h-[96px] flex-col gap-1 rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3.5 shadow-[0_1px_3px_rgba(12,12,12,.04)] transition-[border-color,box-shadow] hover:border-text hover:shadow-[0_2px_10px_rgba(12,12,12,.07)]"
     >
       <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-text-3">{etiqueta}</span>
-      <span className="truncate text-[28px] font-semibold leading-tight tracking-[-0.03em]" style={color ? { color } : undefined}>
+      <span className="truncate text-[28px] font-semibold leading-tight tracking-[-0.03em]" style={color && !enCero ? { color } : undefined}>
         {valor}
       </span>
       <span className="truncate text-[12px] text-text-3">{detalle}</span>

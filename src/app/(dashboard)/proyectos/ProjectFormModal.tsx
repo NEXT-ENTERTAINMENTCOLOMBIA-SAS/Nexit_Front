@@ -11,6 +11,7 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { montoANumero, numeroAMonto } from "@/lib/money";
 import { parseCSVFirstRow } from "@/lib/csv";
 import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/hooks/use-form-draft";
+import { useGuardado } from "@/hooks/use-guardado";
 import { useAuthStore } from "@/store/auth-store";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useClientesStore } from "@/store/clientes-store";
@@ -86,7 +87,8 @@ export function ProjectFormModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onSave: (input: ProyectoInput) => void;
+  /** Devuelve el motivo si no se pudo guardar. */
+  onSave: (input: ProyectoInput) => Promise<string | void>;
   /** Solo se usa (y solo se muestra "Eliminar") cuando `editing` no es null. */
   onDelete?: () => void;
   editing: Proyecto | null;
@@ -123,6 +125,7 @@ export function ProjectFormModal({
   // Miembro que se está escribiendo (nombre a mano + cargo en el proyecto).
   const [nuevoMiembro, setNuevoMiembro] = useState({ nombre: "", rol: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { guardando, errorGuardado, guardar, limpiarErrorGuardado } = useGuardado();
   const panelRef = useRef<HTMLDivElement>(null);
 
   const puedeAsignarGerente = user?.rol === "admin" || user?.rol === "super_admin";
@@ -215,6 +218,7 @@ export function ProjectFormModal({
       setSelectedIds(new Set(baseProveedorIds));
     }
     setErrors({});
+    limpiarErrorGuardado();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draftKey se deriva de `editing`, y pushToast es estable
   }, [open, editing]);
 
@@ -244,6 +248,7 @@ export function ProjectFormModal({
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     // Al corregir un campo se quita su aviso de error (antes seguía en rojo hasta volver a guardar).
+    limpiarErrorGuardado();
     setErrors((e) => {
       if (!(key in e)) return e;
       const { [key as string]: _quitado, ...resto } = e;
@@ -319,7 +324,7 @@ export function ProjectFormModal({
     reader.readAsText(file);
   }
 
-  function handleSave() {
+  async function handleSave() {
     const nextErrors: Record<string, string> = {};
     if (!form.nombre.trim()) nextErrors.nombre = "El nombre del proyecto es requerido";
     if (!form.estadoId) nextErrors.estadoId = "Selecciona el estado";
@@ -360,12 +365,12 @@ export function ProjectFormModal({
       equipo: [...form.equipo, ...(nuevoMiembro.nombre.trim() ? [{ nombre: nuevoMiembro.nombre.trim(), rol: nuevoMiembro.rol.trim() }] : [])].filter((m) => m.nombre.trim()),
       proveedorIds: [...selectedIds],
     };
-    clearFormDraft(draftKey);
-    onSave(input);
+    // El borrador solo se borra si se guardó: si falló y cierra, lo escrito sigue ahí al volver.
+    if (await guardar(() => onSave(input))) clearFormDraft(draftKey);
   }
 
   return (
-    <Drawer open={open} onClose={onClose} panelRef={panelRef}>
+    <Drawer open={open} onClose={onClose} etiqueta={editing ? "Editar proyecto" : "Registrar proyecto"} panelRef={panelRef}>
       <FormDrawerHeader
         eyebrow={editing ? "Editar proyecto" : "Registrar proyecto"}
         title={editing ? editing.nombre || "Datos del proyecto" : "Datos del nuevo proyecto"}
@@ -591,7 +596,7 @@ export function ProjectFormModal({
         </FormDrawerSection>
       </FormDrawerBody>
 
-      <FormDrawerFooter>
+      <FormDrawerFooter error={errorGuardado}>
         {editing && onDelete && (
           <div className="mr-auto">
             <DeleteOrRequestButton tipoEntidad="proyecto" entidadId={editing.id} nombre={editing.nombre} onDelete={onDelete} />
@@ -606,10 +611,11 @@ export function ProjectFormModal({
         </button>
         <button
           type="button"
-          onClick={handleSave}
-          className="h-11 cursor-pointer rounded-[var(--radius-md)] bg-teal-mid px-5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+          onClick={() => void handleSave()}
+          disabled={guardando}
+          className="h-11 cursor-pointer disabled:cursor-wait disabled:opacity-60 rounded-[var(--radius-md)] bg-teal-mid px-5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
         >
-          {editing ? "Guardar cambios" : "Registrar proyecto"}
+          {guardando ? "Guardando…" : editing ? "Guardar cambios" : "Registrar proyecto"}
         </button>
       </FormDrawerFooter>
     </Drawer>

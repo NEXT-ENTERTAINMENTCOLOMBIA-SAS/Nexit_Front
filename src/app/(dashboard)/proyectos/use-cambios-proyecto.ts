@@ -6,7 +6,7 @@ import { proyectosApi } from "@/services/api/proyectos-service";
 import type { Proyecto, ProyectoInput } from "@/types/api";
 
 function guardar(p: Proyecto, cambios: Partial<ProyectoInput>): Promise<Proyecto> {
-  return proyectosApi.update(p.id, { ...sinMetadatos(p), ...cambios } as ProyectoInput);
+  return proyectosApi.update(p.id, { ...sinMetadatos(p, ["calificacionesProveedores"] as const), ...cambios } as ProyectoInput);
 }
 
 /**

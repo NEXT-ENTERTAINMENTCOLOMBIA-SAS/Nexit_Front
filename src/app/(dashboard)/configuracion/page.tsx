@@ -58,12 +58,12 @@ const SECCIONES: { id: Seccion; grupo: Grupo; label: string; icon: typeof MapPin
   { id: "roles", grupo: "acceso", label: "Roles", icon: ShieldCheck, descripcion: "Cambia el nombre y la descripción de cada rol; se refleja en toda la app. Los permisos de cada uno no cambian." },
   { id: "usuarios", grupo: "acceso", label: "Usuarios", icon: UsersRound, descripcion: "Edita nombre, apellido, rol y estado de cada persona del equipo." },
   { id: "dominios", grupo: "acceso", label: "Dominios de correo", icon: AtSign, descripcion: "Dominios con los que se permite crear cuentas nuevas.", soloSuper: true },
-  { id: "ubicaciones", grupo: "ubicacion", label: "Ubicaciones", icon: MapPin, descripcion: "Países, regiones y ciudades -- alimentan los selectores de ubicación de Clientes y Proveedores." },
+  { id: "ubicaciones", grupo: "ubicacion", label: "Ubicaciones", icon: MapPin, descripcion: "Países, regiones y ciudades: alimentan los selectores de ubicación de Clientes y Proveedores." },
   { id: "categorias-proveedor", grupo: "proveedores", label: "Categorías de proveedor", icon: Tags, descripcion: "Aparecen en el desplegable “Categoría” del formulario de Proveedor." },
   { id: "servicios", grupo: "proveedores", label: "Servicios", icon: Wrench, descripcion: "El catálogo de servicios que puede ofrecer un proveedor." },
   { id: "estados-proveedor", grupo: "proveedores", label: "Estados de proveedor", icon: Truck, descripcion: "Aparecen en el desplegable “Estado” del formulario de Proveedor." },
-  { id: "estados-proyecto", grupo: "proyectos-clientes", label: "Fases y estados de proyecto", icon: CalendarCheck2, descripcion: "El recorrido completo de un proyecto, agrupado en fases -- alimenta “Estado del proyecto”." },
-  { id: "etapas-cliente", grupo: "proyectos-clientes", label: "Etapas de proceso comercial", icon: Building2, descripcion: "Las etapas previas a que exista un brief -- distintas del estado del cliente (Activo/Prospecto/Pausado)." },
+  { id: "estados-proyecto", grupo: "proyectos-clientes", label: "Fases y estados de proyecto", icon: CalendarCheck2, descripcion: "El recorrido completo de un proyecto, agrupado en fases: alimenta “Estado del proyecto”." },
+  { id: "etapas-cliente", grupo: "proyectos-clientes", label: "Etapas de proceso comercial", icon: Building2, descripcion: "Las etapas previas a que exista un brief, distintas del estado del cliente (Activo/Prospecto/Pausado)." },
 ];
 
 const LISTAS_PROYECTO: { id: ListaConfigurable; label: string; icon: typeof MapPin; descripcion: string }[] = [
@@ -95,6 +95,7 @@ export default function ConfiguracionPage() {
     addEstadoProveedor,
     updateEstadoProveedor,
     removeCatalogo,
+    error: errorCatalogos,
   } = useCatalogosStore();
   const esSuper = user?.rol === "super_admin";
   const fetchConfig = useConfigStore((st) => st.fetchConfig);
@@ -137,6 +138,14 @@ export default function ConfiguracionPage() {
           Todo lo que se puede ajustar en Nexit: nombres de roles, personas, listas y catálogos. Lo que cambies acá se refleja de inmediato en el resto de la app.
         </p>
       </div>
+
+      {/* Sin este aviso, las listas salían vacías ("0") como si no hubiera nada guardado. */}
+      {errorCatalogos && (
+        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3 text-[13px] text-red">
+          No se pudieron cargar las listas. No significa que estén vacías.
+          <button type="button" onClick={() => void fetchBase()} className="cursor-pointer font-semibold text-text underline">Reintentar</button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-5 min-[1001px]:flex-row min-[1001px]:items-start">
         <nav className="flex flex-shrink-0 flex-col gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-2.5 shadow-[0_1px_3px_rgba(12,12,12,.04)] min-[1001px]:w-[280px]">

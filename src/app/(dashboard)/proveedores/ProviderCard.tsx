@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { Avatar, Badge, CountryBadge, Stars, Tag } from "@/components/ui/primitives";
 import { BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
 import { StarRatingRapida } from "@/components/ui/StarRating";
+import { puntuacionCalculada, puntuacionDe } from "@/lib/puntuacion";
 import { textos } from "@/lib/textos";
 import { PROVIDER_STATUS_COLORS, statusColor } from "@/lib/constants";
 import { useCatalogosStore } from "@/store/catalogos-store";
@@ -33,6 +34,9 @@ export function ProviderCard({
   calificando?: boolean;
 }) {
   const { paises, categoriasProveedor, regionesPorPais, ciudadesPorRegion } = useCatalogosStore();
+  const puntuacion = puntuacionDe(provider);
+  // Con calificaciones en proyectos las estrellas son un promedio: se ven, pero se cambian en cada proyecto.
+  const calculada = puntuacionCalculada(provider);
   const sc = statusColor(PROVIDER_STATUS_COLORS, provider.estado);
   const paisNombre = paises.find((p) => p.id === provider.paisId)?.nombre;
   const regionNombre = regionesPorPais[provider.paisId ?? ""]?.find((r) => r.id === provider.regionId)?.nombre;
@@ -42,22 +46,21 @@ export function ProviderCard({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
+      // Con el mouse abre toda la tarjeta; con teclado o lector de pantalla se abre desde el nombre
+      // (una tarjeta con role="button" no puede tener otros botones adentro).
       onClick={onOpen}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())}
       className={`group flex cursor-pointer flex-col gap-3 rounded-[var(--radius-lg)] border bg-surface p-4 transition-[border-color,box-shadow] hover:border-text hover:shadow-[0_2px_14px_rgba(12,12,12,0.07)] ${seleccionado ? "border-text ring-1 ring-text" : "border-border"}`}
     >
       <div className="flex items-start gap-[11px]">
         <Avatar nombre={provider.nombre} size="md" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold leading-tight tracking-[-0.015em]">{provider.nombre}</div>
+          <button type="button" className="block max-w-full cursor-pointer text-left"><span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.015em]">{provider.nombre}</span></button>
           <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-text-3">
             <CountryBadge pais={paisNombre} />
             <span className="truncate">{ubicacion || paisNombre || "Sin ubicación"}</span>
           </div>
         </div>
-        {!onCalificar && typeof provider.score === "number" && <Stars n={provider.score} size={12} />}
+        {!onCalificar && !calculada && puntuacion !== null && <Stars n={puntuacion} size={12} />}
         {onSeleccionar && (
           <CasillaSeleccion
             marcada={seleccionado}
@@ -77,7 +80,14 @@ export function ProviderCard({
           </Badge>
         )}
         {categoriaNombre && <Tag>{categoriaNombre}</Tag>}
-        {onCalificar && (
+        {calculada && puntuacion !== null && (
+          <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-text-3" title={textos.proveedores.puntuacionCalculada(provider.proyectosCalificados ?? 0)}>
+            <Stars n={puntuacion} size={14} />
+            <span className="font-semibold text-text">{puntuacion.toFixed(1)}</span>
+            <span>{textos.proveedores.enProyectos(provider.proyectosCalificados ?? 0)}</span>
+          </span>
+        )}
+        {onCalificar && !calculada && (
           <span className="-mr-1 ml-auto">
             <StarRatingRapida
               value={provider.score}

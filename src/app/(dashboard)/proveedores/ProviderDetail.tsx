@@ -16,6 +16,8 @@ import {
 import { EntityAttachments } from "@/components/ui/EntityAttachments";
 import { HistorialTimeline } from "@/components/ui/HistorialTimeline";
 import { PROVIDER_STATUS_COLORS, statusColor } from "@/lib/constants";
+import { puntuacionCalculada, puntuacionDe } from "@/lib/puntuacion";
+import { textos } from "@/lib/textos";
 import { toSafeHref } from "@/lib/url-safety";
 import { proveedorAdjuntosApi } from "@/services/api/proveedor-adjuntos-service";
 import { historialApi } from "@/services/api/historial-service";
@@ -88,6 +90,7 @@ export function ProviderDetail({
 
   if (!provider) return <Drawer open={false} onClose={onClose} size="detail"><></></Drawer>;
 
+  const puntuacion = puntuacionDe(provider);
   const sc = statusColor(PROVIDER_STATUS_COLORS, provider.estado);
   const paisNombre = paises.find((p) => p.id === provider.paisId)?.nombre;
   const regionNombre = regionesPorPais[provider.paisId ?? ""]?.find((r) => r.id === provider.regionId)?.nombre;
@@ -141,7 +144,7 @@ export function ProviderDetail({
   }
 
   return (
-    <Drawer open={Boolean(provider)} onClose={onClose} size="detail" wide={wide}>
+    <Drawer open={Boolean(provider)} onClose={onClose} etiqueta={`Proveedor: ${provider.nombre}`} size="detail" wide={wide}>
       <DrawerHeader>
         <Avatar nombre={provider.nombre} size="lg" />
         <div className="min-w-0 flex-1">
@@ -164,9 +167,10 @@ export function ProviderDetail({
           <Badge bg={sc.bg} color={sc.c}>
             {provider.estado}
           </Badge>
-          {typeof provider.score === "number" && (
+          {puntuacion !== null && (
             <Badge bg="#F1EFE8" color="#0C0C0C" className="flex items-center gap-1">
-              <Stars n={provider.score} size={11} /> {provider.score}/5
+              <Stars n={puntuacion} size={11} /> {puntuacion}/5
+              {puntuacionCalculada(provider) && ` · ${textos.proveedores.enProyectos(provider.proyectosCalificados ?? 0)}`}
             </Badge>
           )}
           {provider.cobertura && (
@@ -186,7 +190,7 @@ export function ProviderDetail({
           action={
             <button
               onClick={copyContact}
-              className="cursor-pointer border-none bg-transparent text-xs font-medium text-teal-mid hover:underline"
+              className="cursor-pointer border-none bg-transparent text-xs font-medium text-text hover:underline"
             >
               Copiar
             </button>
@@ -271,7 +275,7 @@ export function ProviderDetail({
                       href={href}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-teal-mid hover:underline"
+                      className="inline-flex items-center gap-1 text-text hover:underline"
                     >
                       {provider.web} <ExternalLink size={11} strokeWidth={2} />
                     </a>
@@ -339,7 +343,7 @@ export function ProviderDetail({
             href={whatsappHref}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-teal-mid px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+            className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-teal-mid px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
           >
             <MessageCircle size={15} strokeWidth={1.8} />
             WhatsApp

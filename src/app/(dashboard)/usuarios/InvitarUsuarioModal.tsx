@@ -202,7 +202,7 @@ export function InvitarUsuarioModal({
         </>
       }
     >
-      <Field label="Rol" icon={ShieldCheck} hint="El rol que se le pone a los correos que agregues ahora -- cámbialo antes de escribir el siguiente grupo para mezclar roles en un mismo envío.">
+      <Field label="Rol" icon={ShieldCheck} hint="El rol que se le pone a los correos que agregues ahora. Cámbialo antes de escribir el siguiente grupo para mezclar roles en un mismo envío.">
         <Dropdown
           value={rol}
           onChange={(v) => setRol(v as Rol)}

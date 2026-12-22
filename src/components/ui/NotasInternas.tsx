@@ -98,7 +98,7 @@ export function NotasInternasCliente({ clienteId }: { clienteId: string }) {
           type="button"
           disabled={saving || !texto.trim()}
           onClick={agregar}
-          className="flex h-9 w-fit cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-3 text-[13px] font-medium text-white transition-colors hover:bg-green hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-9 w-fit cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-3 text-[13px] font-medium text-white transition-colors hover:bg-green hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Plus size={14} strokeWidth={2} />
           {saving ? "Guardando…" : "Agregar nota"}

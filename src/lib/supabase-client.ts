@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { tomarEnlaceInvitacion } from "./enlace-invitacion";
 
 /**
  * Cliente de Supabase para el navegador. Se usa SOLO para lo que Supabase Auth
@@ -29,6 +30,9 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+// Antes de crear el cliente, que rechazaría el enlace -- ver enlace-invitacion.ts.
+export const enlaceInvitacion = tomarEnlaceInvitacion();
+
 export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
@@ -36,3 +40,15 @@ export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
   },
 });
+
+/**
+ * Entra con la sesión del correo de invitación. true si quedó adentro; false si no había enlace o ya no
+ * sirve. Corre una sola vez por carga de página; el auth-store se entera por onAuthStateChange.
+ */
+export const entradaPorInvitacion: Promise<boolean> =
+  enlaceInvitacion?.tipo === "sesion"
+    ? supabase.auth
+        .setSession({ access_token: enlaceInvitacion.accessToken, refresh_token: enlaceInvitacion.refreshToken })
+        .then(({ data, error }) => !error && !!data.session)
+        .catch(() => false)
+    : Promise.resolve(false);

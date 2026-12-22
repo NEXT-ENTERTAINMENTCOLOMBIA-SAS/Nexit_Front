@@ -40,16 +40,15 @@ export function ClienteCard({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
+      // Con el mouse abre toda la tarjeta; con teclado o lector de pantalla se abre desde el nombre
+      // (una tarjeta con role="button" no puede tener otros botones adentro).
       onClick={onOpen}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())}
       className={`group flex cursor-pointer flex-col gap-3 rounded-[var(--radius-lg)] border bg-surface p-4 transition-[border-color,box-shadow] hover:border-text hover:shadow-[0_2px_14px_rgba(12,12,12,0.07)] ${seleccionado ? "border-text ring-1 ring-text" : "border-border"}`}
     >
       <div className="flex items-start gap-[11px]">
         <Avatar nombre={cliente.nombre} size="md" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold leading-tight tracking-[-0.015em]">{cliente.nombre}</div>
+          <button type="button" className="block max-w-full cursor-pointer text-left"><span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.015em]">{cliente.nombre}</span></button>
           <div className="mt-0.5 truncate text-xs text-text-3">{cliente.sector || "Sin sector"}</div>
         </div>
         {onSeleccionar && (

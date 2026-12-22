@@ -94,7 +94,7 @@ export function EstadosProyectoSection() {
       pushToast("Estado eliminado", "success");
       setAEliminar(null);
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo eliminar -- puede haber proyectos en ese estado", "danger");
+      pushToast(err instanceof Error ? err.message : "No se pudo eliminar. Puede haber proyectos en ese estado", "danger");
     }
   }
 
@@ -105,12 +105,12 @@ export function EstadosProyectoSection() {
     if (!vecino) return;
     setMoviendoId(e.id);
     try {
-      await Promise.all([
-        updateEstadoProyecto(e.id, { nombre: e.nombre, fase: e.fase, orden: vecino.orden }),
-        updateEstadoProyecto(vecino.id, { nombre: vecino.nombre, fase: vecino.fase, orden: e.orden }),
-      ]);
+      // Uno después del otro: el primero ya intercambia los puestos en el back (el orden es único) y el
+      // segundo deja al vecino al día. Los dos a la vez chocaban y nunca se podía mover nada.
+      await updateEstadoProyecto(e.id, { nombre: e.nombre, fase: e.fase, orden: vecino.orden });
+      await updateEstadoProyecto(vecino.id, { nombre: vecino.nombre, fase: vecino.fase, orden: e.orden });
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo mover -- vuelve a intentar", "danger");
+      pushToast(err instanceof Error ? err.message : "No se pudo mover. Vuelve a intentar", "danger");
     } finally {
       setMoviendoId(null);
     }

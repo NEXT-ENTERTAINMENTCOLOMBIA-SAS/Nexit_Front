@@ -21,7 +21,7 @@ import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
 import { esConflictoDeEdicion } from "@/lib/concurrency";
 import { proyectoAdjuntosApi } from "@/services/api/proyecto-adjuntos-service";
 import type { PendingAttachment } from "@/components/ui/EntityAttachments";
-import type { AlertaProyecto, Proyecto, ProyectoInput, ProyectosPagina, UsuarioEquipo } from "@/types/api";
+import type { AlertaProyecto, Proveedor, Proyecto, ProyectoInput, ProyectosPagina, UsuarioEquipo } from "@/types/api";
 import { textos } from "@/lib/textos";
 import { useCambiosProyecto } from "./use-cambios-proyecto";
 import { ProjectFormModal } from "./ProjectFormModal";
@@ -37,7 +37,7 @@ const POR_PAGINA = [12, 24, 48, 100];
 
 export default function ProyectosPage() {
   const { addProject, updateProject, removeProject } = useProjectsStore();
-  const { items: providers, fetchAll: fetchProviders } = useProvidersStore();
+  const { items: providers, fetchAll: fetchProviders, recargarProvider } = useProvidersStore();
   const { items: clientes, fetchAll: fetchClientes } = useClientesStore();
   const { estadosProyecto, fetchBase } = useCatalogosStore();
   const tiposProyecto = useOpciones("tipo-proyecto");
@@ -267,6 +267,26 @@ export default function ProyectosPage() {
     }
   }
 
+  // Estrellas de un proveedor en el proyecto abierto. Se actualiza en pantalla sin recargar la lista y se
+  // vuelve a pedir el proveedor, porque su promedio cambió.
+  async function calificarProveedor(proyectoId: string, proveedor: Proveedor, calificacion: number | null) {
+    try {
+      const guardada = await proyectosApi.calificarProveedor(proyectoId, proveedor.id, calificacion);
+      const aplicar = (p: Proyecto): Proyecto => {
+        if (p.id !== proyectoId) return p;
+        const otras = (p.calificacionesProveedores ?? []).filter((c) => c.proveedorId !== proveedor.id);
+        return { ...p, calificacionesProveedores: guardada.calificacion === null ? otras : [...otras, guardada] };
+      };
+      setDatos((d) => d && { ...d, items: d.items.map(aplicar) });
+      setExtra((p) => p && aplicar(p));
+      pushToast(textos.proyectos.proveedorCalificado(proveedor.nombre, calificacion), "success");
+      // Si falla solo esta parte, la calificación ya quedó: el promedio se pone al día en la próxima carga.
+      await recargarProvider(proveedor.id).catch(() => {});
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "No se pudo guardar la calificación", "danger");
+    }
+  }
+
   async function handleSave(input: ProyectoInput) {
     try {
       if (editing) {
@@ -295,7 +315,9 @@ export default function ProyectosPage() {
         setConflicto(input);
         return;
       }
-      pushToast(err instanceof Error ? err.message : "No se pudo guardar el proyecto", "danger");
+      const motivo = err instanceof Error ? err.message : "No se pudo guardar el proyecto";
+      pushToast(motivo, "danger");
+      return motivo;
     }
   }
 
@@ -345,14 +367,14 @@ export default function ProyectosPage() {
   return (
     <div>
       <div className="mb-1 font-mono text-[11px] uppercase tracking-widest text-text-3">Operación</div>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4">
         <div>
           <h1 className={styles.h1}>Gestión de proyectos</h1>
           <p className="mb-5 text-[13px] text-text-2">Cada evento con su cliente, equipo asignado, estado y proveedores vinculados.</p>
         </div>
         {/* flex-wrap: en el celular "Vistas" y las tres pestañas no caben en una línea y la página
             se salía de la pantalla a lo ancho. */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mb-5 flex flex-wrap items-center gap-2">
           {/* 2026-12-17: solo Tabla y Tablero (Tarjetas y Vistas guardadas salieron del selector). */}
           <TabsShell>
             <TabButton active={vista === "table"} icon={Rows3} onClick={() => set("vista", "table")}>Tabla</TabButton>
@@ -448,6 +470,9 @@ export default function ProyectosPage() {
         project={detailProject}
         providers={providers}
         onClose={() => setDetailId(null)}
+        onCalificarProveedor={async (proveedor, n) => {
+          if (detailProject) await calificarProveedor(detailProject.id, proveedor, n);
+        }}
         onEdit={() => {
           setDetailId(null);
           if (detailProject) abrirEdicion(detailProject);

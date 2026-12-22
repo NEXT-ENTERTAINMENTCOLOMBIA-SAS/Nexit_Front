@@ -26,6 +26,27 @@ test.describe("Proveedores", () => {
     expect(api.datos.proveedores.find((p) => p.nombre === "Luces del Valle")).toMatchObject({ categoriaId: "cat-sonido", paisId: "pais-co", score: 4 });
   });
 
+  test("presupuesto, cobertura y costo en pesos mexicanos se guardan (capacitación: «restricción de datos»)", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/proveedores");
+    await page.getByRole("button", { name: "Editar Catering La Mesa", exact: true }).click();
+    const formulario = page.getByRole("dialog").filter({ hasText: "Editar proveedor" }).last();
+    const campo = (etiqueta: string) => formulario.getByText(etiqueta, { exact: true }).locator('xpath=following::button[@aria-haspopup="listbox"][1]');
+    await campo("Hasta dónde viaja").click();
+    await page.getByRole("option", { name: "Solo ciudad", exact: true }).click();
+    for (const presupuesto of ["$ Bajo (<20k)", "$$$$ Premium (>500k)"]) {
+      await campo("Presupuesto habitual").click();
+      await page.getByRole("option", { name: presupuesto, exact: true }).click();
+    }
+    await formulario.getByLabel("Moneda").selectOption("MXN");
+    await formulario.getByLabel("Monto", { exact: true }).pressSequentially("1,500,000.50");
+    await expect(formulario.getByLabel("Monto", { exact: true })).toHaveValue("1,500,000.50");
+    await formulario.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(aviso(page, "Proveedor actualizado")).toBeVisible();
+    expect(api.datos.proveedores.find((p) => p.id === "prov-catering")).toMatchObject({
+      presupuesto: "$$$$ Premium (>500k)", cobertura: "Solo ciudad", costoReferenciaValor: 1500000.5, moneda: "MXN",
+    });
+  });
+
   test("teléfono y correo sin pulsar Agregar se guardan; el costo anterior se lee bien", async ({ page, entrarComo, api }) => {
     Object.assign(api.datos.proveedores.find((p) => p.id === "prov-catering")!, { costoReferencia: "Depende del menú", costoReferenciaValor: null });
     await entrarComo("miembro", "/proveedores");

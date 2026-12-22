@@ -43,7 +43,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           alta sea la ventana. */}
       <div className="relative z-[2] flex flex-1 flex-col justify-center">
         <div className="mb-[26px] flex items-center gap-3.5">
-          <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] bg-green text-text">
+          <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] bg-green text-ink">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
               <rect x="9" y="3" width="6" height="6" rx="1" />
               <rect x="3" y="15" width="6" height="6" rx="1" />

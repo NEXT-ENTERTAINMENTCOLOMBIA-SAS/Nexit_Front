@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Building2, CalendarCheck2, CornerDownLeft, Search, Truck } from "lucide-react";
-import { NAV } from "@/lib/nav-items";
+import { NAV, navPara } from "@/lib/nav-items";
 import { proyectosApi } from "@/services/api/proyectos-service";
+import { useAuthStore } from "@/store/auth-store";
 import { useClientesStore } from "@/store/clientes-store";
 import { useProvidersStore } from "@/store/providers-store";
 
@@ -27,6 +28,7 @@ const ICONOS = { Proyectos: CalendarCheck2, Clientes: Building2, Proveedores: Tr
  */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const rol = useAuthStore((s) => s.user?.rol);
   const [q, setQ] = useState("");
   const [proyectos, setProyectos] = useState<Resultado[]>([]);
   const [activo, setActivo] = useState(0);
@@ -74,8 +76,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const resultados = useMemo<Resultado[]>(() => {
     const t = norm(q.trim());
-    if (!t) return NAV.map((n) => ({ clave: `n-${n.href}`, grupo: "Ir a" as const, titulo: n.label, href: n.href }));
-    const secciones = NAV.filter((n) => norm(n.label).includes(t)).map((n) => ({ clave: `n-${n.href}`, grupo: "Ir a" as const, titulo: n.label, href: n.href }));
+    const nav = navPara(NAV, rol);
+    if (!t) return nav.map((n) => ({ clave: `n-${n.href}`, grupo: "Ir a" as const, titulo: n.label, href: n.href }));
+    const secciones = nav.filter((n) => norm(n.label).includes(t)).map((n) => ({ clave: `n-${n.href}`, grupo: "Ir a" as const, titulo: n.label, href: n.href }));
     const cl = clientes
       .filter((c) => norm(c.nombre).includes(t) || norm(c.contacto ?? "").includes(t))
       .slice(0, 6)
@@ -85,7 +88,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       .slice(0, 6)
       .map((p) => ({ clave: `v-${p.id}`, grupo: "Proveedores" as const, titulo: p.nombre, detalle: p.contacto ?? undefined, href: `/proveedores?open=${p.id}` }));
     return [...secciones, ...(q.trim().length >= 2 ? proyectos : []), ...cl, ...pr];
-  }, [q, clientes, proveedores, proyectos]);
+  }, [q, clientes, proveedores, proyectos, rol]);
 
   function cerrar() {
     setQ("");

@@ -395,7 +395,9 @@ export default function ClientesPage() {
         setConflicto(input);
         return;
       }
-      pushToast(err instanceof Error ? err.message : "No se pudo guardar el cliente", "danger");
+      const motivo = err instanceof Error ? err.message : "No se pudo guardar el cliente";
+      pushToast(motivo, "danger");
+      return motivo;
     }
   }
 
@@ -462,12 +464,12 @@ export default function ClientesPage() {
   return (
     <div>
       <div className="mb-1 font-mono text-[11px] uppercase tracking-widest text-text-3">Base de datos</div>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4">
         <div>
           <h1 className={styles.h1}>Gestión de clientes</h1>
           <p className="mb-5 text-[13px] text-text-2">Cada cliente con sus contactos, proyectos asociados y facturación.</p>
         </div>
-        <TabsShell>
+        <TabsShell className="mb-5">
           <TabButton active={view === "cards"} icon={LayoutGrid} onClick={() => setView("cards")}>
             Tarjetas
           </TabButton>

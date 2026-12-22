@@ -58,17 +58,11 @@ test.describe("Inicio", () => {
     expect(api.datos.proyectos.find((p) => p.id === "proy-feria")?.gerenteId).toBe("33333333-3333-3333-3333-333333333333");
   });
 
-  test("Mis tareas: se agrega con Enter y queda guardada al volver", async ({ page, entrarComo }) => {
+  test("la lista se llama Pendientes y ya no hay sección de tareas", async ({ page, entrarComo }) => {
     await entrarComo("miembro", "/inicio");
-    await expect(page.getByRole("heading", { name: "Mis tareas" })).toBeVisible();
-    await page.getByRole("textbox", { name: "Nueva tarea" }).click();
-    await page.keyboard.type("Llamar al proveedor de sonido");
-    await page.keyboard.press("Enter");
-    await expect(page.getByText("Llamar al proveedor de sonido")).toBeVisible();
-    await page.reload();
-    await expect(page.getByText("Llamar al proveedor de sonido")).toBeVisible();
-    await page.getByRole("checkbox", { name: /Marcar «Llamar al proveedor de sonido» como hecha/ }).check();
-    await expect(page.getByRole("checkbox", { name: /Llamar al proveedor/ })).toBeChecked();
+    await expect(page.getByRole("heading", { name: "Pendientes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Próximos eventos" })).toBeVisible();
+    await expect(page.getByText(/para resolver|tarea/i)).toHaveCount(0);
   });
 
   test("los atajos de una tecla se pueden desactivar; las flechas siguen", async ({ page, entrarComo }) => {

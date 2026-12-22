@@ -6,7 +6,7 @@ import { Building2, CalendarCheck2, House, Settings, Truck, UserRoundCog, Users,
  * (MobileNav.tsx), para no repetir el mismo arreglo en dos archivos.
  * Orden y set de iconos confirmados 1:1 contra el HTML aprobado.
  */
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+export type NavItem = { href: string; label: string; icon: LucideIcon; soloAdmin?: boolean };
 
 export const NAV: NavItem[] = [
   // 2026-12-17: «Inicio» primero (aprobado por Alicia y su equipo): lo pendiente de hoy al entrar.
@@ -17,11 +17,11 @@ export const NAV: NavItem[] = [
   // 2026-10-05: reemplaza a "Informes" -- ya no se guardan capturas ni se exporta a Excel; interesa ver
   // cuántos proyectos, personas, clientes y proveedores tiene cada Project Manager.
   { href: "/project-managers", label: "Project Managers", icon: UserRoundCog },
-  { href: "/usuarios", label: "Usuarios", icon: Users },
-  // 2026-09-09: Alicia pidió que quede "abajo de usuarios" -- va al final a propósito. Igual que
-  // Project Managers/Usuarios, se ve en el riel para cualquiera pero la página misma bloquea a quien no
-  // es admin/super_admin (ver ConfiguracionPage).
-  { href: "/configuracion", label: "Configuración", icon: Settings },
+  { href: "/usuarios", label: "Usuarios", icon: Users, soloAdmin: true },
+  // 2026-09-09: Alicia pidió que quede "abajo de usuarios" -- va al final a propósito. Desde
+  // 2026-12-22 Usuarios y Configuración solo salen en el menú de admin/super_admin; las páginas además
+  // bloquean a quien entre por la dirección.
+  { href: "/configuracion", label: "Configuración", icon: Settings, soloAdmin: true },
 ];
 
 /** Los primeros 4 items van en la barra inferior de móvil (Inicio, Clientes, Proyectos, Proveedores);
@@ -29,3 +29,9 @@ export const NAV: NavItem[] = [
  *  sumar Inicio se subió a 4 para que Proveedores no quedara escondido en "Más". */
 export const MOBILE_NAV_PRIMARY = NAV.slice(0, 4);
 export const MOBILE_NAV_MORE = NAV.slice(4);
+
+/** Quita del menú las secciones que ese rol no puede abrir (solo interfaz: el permiso real es del back). */
+export function navPara(items: NavItem[], rol: string | undefined): NavItem[] {
+  const esAdmin = rol === "admin" || rol === "super_admin";
+  return items.filter((i) => esAdmin || !i.soloAdmin);
+}

@@ -3,16 +3,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Drawer, FormDrawerBody, FormDrawerFooter, FormDrawerHeader, FormDrawerSection } from "@/components/ui/Drawer";
-import { Dropdown } from "@/components/ui/primitives";
+import { Dropdown, Stars } from "@/components/ui/primitives";
+import { textos } from "@/lib/textos";
 import { DeleteOrRequestButton } from "@/components/ui/DeleteAction";
 import { EntityAttachments, type PendingAttachment } from "@/components/ui/EntityAttachments";
 import { Field, Input, Row, Textarea } from "@/components/ui/form";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { montoANumero, numeroAMonto } from "@/lib/money";
 import { StarRatingInput } from "@/components/ui/StarRating";
+import { puntuacionCalculada } from "@/lib/puntuacion";
 import { PROVEEDOR_ESTADOS } from "@/lib/constants";
+import { COBERTURAS, PRESUPUESTOS, normalizarCobertura, normalizarPresupuesto } from "@/lib/opciones-proveedor";
 import { parseCSVFirstRow } from "@/lib/csv";
 import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/hooks/use-form-draft";
+import { useGuardado } from "@/hooks/use-guardado";
 import { proveedorAdjuntosApi } from "@/services/api/proveedor-adjuntos-service";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useUiStore } from "@/store/ui-store";
@@ -66,12 +70,6 @@ const emptyForm: FormState = {
   servicioIds: [],
 };
 
-/** Niveles habituales de "Presupuesto habitual" (mkDD del mockup aprobado toma esta lista de
- * los valores ya usados por otros proveedores -- acá se fija una base razonable y se le suma
- * el valor actual si no está, para no perder presupuestos ya guardados como texto libre antes
- * de que este campo fuera un Dropdown). */
-const PRESUPUESTO_BASE = ["$ Bajo (< 20k)", "$$ Medio (20k–100k)", "$$$ Alto (100k–500k)", "$$$$ Premium (> 500k)"];
-
 function withCurrent(base: string[], current: string): string[] {
   return current && !base.includes(current) ? [...base, current] : base;
 }
@@ -87,7 +85,8 @@ export function ProviderFormModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onSave: (input: ProveedorInput) => void;
+  /** Devuelve el motivo si no se pudo guardar. */
+  onSave: (input: ProveedorInput) => Promise<string | void>;
   /** Solo se usa (y solo se muestra "Eliminar") cuando `editing` no es null: un proveedor
    * nuevo, todavía sin guardar, no tiene nada que eliminar. */
   onDelete?: () => void;
@@ -106,6 +105,7 @@ export function ProviderFormModal({
   const pushToast = useUiStore((s) => s.pushToast);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { guardando, errorGuardado, guardar, limpiarErrorGuardado } = useGuardado();
   const panelRef = useRef<HTMLDivElement>(null);
   const [telDraft, setTelDraft] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
@@ -161,6 +161,7 @@ export function ProviderFormModal({
     if (editing?.paisId) fetchRegiones(editing.paisId);
     if (editing?.regionId) fetchCiudades(editing.regionId);
     setErrors({});
+    limpiarErrorGuardado();
     setTelDraft("");
     setEmailDraft("");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draftKey se deriva de `editing`, y pushToast es estable
@@ -174,6 +175,7 @@ export function ProviderFormModal({
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     // Al corregir un campo se quita su aviso de error (antes seguía en rojo hasta volver a guardar).
+    limpiarErrorGuardado();
     setErrors((e) => {
       if (!(key in e)) return e;
       const { [key as string]: _quitado, ...resto } = e;
@@ -254,8 +256,8 @@ export function ProviderFormModal({
         direccion: pick("direccion", "dirección") ?? f.direccion,
         aforo: pick("aforo") ?? f.aforo,
         costoReferencia: pick("costoreferencia", "costo de referencia", "costo") ?? f.costoReferencia,
-        presupuesto: pick("presupuesto") ?? f.presupuesto,
-        cobertura: pick("cobertura") ?? f.cobertura,
+        presupuesto: normalizarPresupuesto(pick("presupuesto")) ?? f.presupuesto,
+        cobertura: normalizarCobertura(pick("cobertura")) ?? f.cobertura,
         notas: pick("notas") ?? f.notas,
       }));
       const tel = pick("telefono", "teléfono", "telefonos", "teléfonos");
@@ -268,7 +270,7 @@ export function ProviderFormModal({
     reader.readAsText(file);
   }
 
-  function handleSave() {
+  async function handleSave() {
     const nextErrors: Record<string, string> = {};
     if (!form.nombre.trim()) nextErrors.nombre = "El nombre de la empresa es requerido";
     if (!form.paisId) nextErrors.paisId = "Selecciona el país";
@@ -299,21 +301,23 @@ export function ProviderFormModal({
       costoReferencia: form.costoReferencia.trim() || null,
       costoReferenciaValor: montoANumero(form.costoMonto),
       moneda: form.moneda,
-      score: form.score,
-      presupuesto: form.presupuesto.trim() || null,
-      cobertura: form.cobertura.trim() || null,
+      // Con estrellas calculadas el campo no se edita: la puesta a mano se conserva tal cual.
+      score: editing && puntuacionCalculada(editing) ? (editing.score ?? null) : form.score,
+      // Un borrador viejo puede traer el texto de antes ("(< 20k)"): se manda siempre la forma oficial.
+      presupuesto: normalizarPresupuesto(form.presupuesto),
+      cobertura: normalizarCobertura(form.cobertura),
       notas: form.notas.trim() || null,
       // Lo que quedó escrito sin pulsar "Agregar" también se guarda (antes se perdía sin aviso).
       telefonos: [...form.telefonos, ...(telDraft.trim() ? [{ telefono: telDraft.trim(), etiqueta: "" }] : [])].filter((t) => t.telefono.trim()),
       emails: [...form.emails, ...(emailDraft.trim() ? [{ email: emailDraft.trim(), etiqueta: "" }] : [])].filter((e) => e.email.trim()),
       servicioIds: form.servicioIds,
     };
-    clearFormDraft(draftKey);
-    onSave(input);
+    // El borrador solo se borra si se guardó: si falló y cierra, lo escrito sigue ahí al volver.
+    if (await guardar(() => onSave(input))) clearFormDraft(draftKey);
   }
 
   return (
-    <Drawer open={open} onClose={onClose} panelRef={panelRef}>
+    <Drawer open={open} onClose={onClose} etiqueta={editing ? "Editar proveedor" : "Registrar proveedor"} panelRef={panelRef}>
       <FormDrawerHeader
         eyebrow={editing ? "Editar proveedor" : "Registrar proveedor"}
         title={editing ? editing.nombre || "Datos del proveedor" : "Datos del nuevo proveedor"}
@@ -352,7 +356,15 @@ export function ProviderFormModal({
               />
             </Field>
             <Field label="Valoración">
-              <StarRatingInput value={form.score} onChange={(n) => set("score", n)} />
+              {editing && puntuacionCalculada(editing) ? (
+                <div className="flex min-h-[46px] flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-text-3">
+                  <Stars n={editing.scoreProyectos ?? 0} size={18} />
+                  <span className="text-sm font-semibold text-text">{(editing.scoreProyectos ?? 0).toFixed(1)}</span>
+                  <span>{textos.proveedores.puntuacionCalculada(editing.proyectosCalificados ?? 0)}</span>
+                </div>
+              ) : (
+                <StarRatingInput value={form.score} onChange={(n) => set("score", n)} />
+              )}
             </Field>
           </div>
         </FormDrawerSection>
@@ -383,7 +395,7 @@ export function ProviderFormModal({
                 onChange={(v) => set("ciudadId", v)}
                 placeholder="Seleccionar…"
                 disabled={!form.regionId}
-                disabledHint="— elige departamento primero —"
+                disabledHint={`— elige ${(paises.find((p) => p.id === form.paisId)?.etiquetaRegion || "Departamento").toLowerCase()} primero —`}
                 options={cityOptions.map((c) => ({ value: c.id, label: c.nombre }))}
               />
             </Field>
@@ -392,10 +404,11 @@ export function ProviderFormModal({
               proveedor -- se movió a la sección "Qué hace y qué recordar", junto a notas
               internas. "Hasta dónde viaja" sí es de ubicación (cobertura geográfica), se queda. */}
           <Field label="Hasta dónde viaja">
-            <Input
-              value={form.cobertura}
-              onChange={(e) => set("cobertura", e.target.value)}
-              placeholder="Nacional, regional, solo su ciudad…"
+            <Dropdown
+              value={normalizarCobertura(form.cobertura) ?? ""}
+              onChange={(v) => set("cobertura", v)}
+              placeholder="Sin definir"
+              options={COBERTURAS.map((c) => ({ value: c, label: c }))}
             />
           </Field>
           {/* Dirección y sitio web: campos reales del proveedor que el mockup no modela en su
@@ -466,7 +479,7 @@ export function ProviderFormModal({
                 <button
                   type="button"
                   onClick={addTelefono}
-                  className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+                  className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
                 >
                   Agregar
                 </button>
@@ -514,7 +527,7 @@ export function ProviderFormModal({
                 <button
                   type="button"
                   onClick={addEmail}
-                  className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+                  className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
                 >
                   Agregar
                 </button>
@@ -540,10 +553,10 @@ export function ProviderFormModal({
               de editarse/mostrarse acá. */}
           <Field label="Presupuesto habitual">
             <Dropdown
-              value={form.presupuesto}
+              value={normalizarPresupuesto(form.presupuesto) ?? ""}
               onChange={(v) => set("presupuesto", v)}
               placeholder="Sin definir"
-              options={withCurrent(PRESUPUESTO_BASE, form.presupuesto).map((p) => ({ value: p, label: p }))}
+              options={PRESUPUESTOS.map((p) => ({ value: p, label: p }))}
             />
           </Field>
           {/* Alicia 2026-09-09: "más espacio para las notas internas, es importante para todo,
@@ -574,7 +587,7 @@ export function ProviderFormModal({
         </FormDrawerSection>
       </FormDrawerBody>
 
-      <FormDrawerFooter>
+      <FormDrawerFooter error={errorGuardado}>
         {editing && onDelete && (
           <div className="mr-auto">
             <DeleteOrRequestButton tipoEntidad="proveedor" entidadId={editing.id} nombre={editing.nombre} onDelete={onDelete} />
@@ -589,10 +602,11 @@ export function ProviderFormModal({
         </button>
         <button
           type="button"
-          onClick={handleSave}
-          className="h-11 cursor-pointer rounded-[var(--radius-md)] bg-teal-mid px-5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+          onClick={() => void handleSave()}
+          disabled={guardando}
+          className="h-11 cursor-pointer disabled:cursor-wait disabled:opacity-60 rounded-[var(--radius-md)] bg-teal-mid px-5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
         >
-          {editing ? "Guardar cambios" : "Registrar proveedor"}
+          {guardando ? "Guardando…" : editing ? "Guardar cambios" : "Registrar proveedor"}
         </button>
       </FormDrawerFooter>
     </Drawer>

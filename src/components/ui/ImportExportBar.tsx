@@ -113,7 +113,7 @@ export function ImportExportBar({
           resultado.errores.length === 0 ? "success" : "info",
         );
       } else {
-        pushToast(`No se creó ni actualizó ningún registro -- revisa los errores`, "danger");
+        pushToast(`No se creó ni actualizó ningún registro. Revisa los errores`, "danger");
       }
     } catch (err) {
       pushToast(err instanceof Error ? err.message : `No se pudo importar el archivo`, "danger");

@@ -13,6 +13,7 @@ import { CLIENTE_ESTADOS } from "@/lib/constants";
 import { etiquetaEstadoCliente } from "@/lib/textos";
 import { parseCSVFirstRow } from "@/lib/csv";
 import { clearFormDraft, readFormDraft, useFormDraftAutosave } from "@/hooks/use-form-draft";
+import { useGuardado } from "@/hooks/use-guardado";
 import { clienteAdjuntosApi } from "@/services/api/cliente-adjuntos-service";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useUiStore } from "@/store/ui-store";
@@ -73,7 +74,8 @@ export function ClienteFormModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onSave: (input: ClienteInput) => void;
+  /** Devuelve el motivo si no se pudo guardar. */
+  onSave: (input: ClienteInput) => Promise<string | void>;
   /** Solo se usa (y solo se muestra "Eliminar") cuando `editing` no es null: un cliente
    * nuevo, todavía sin guardar, no tiene nada que eliminar. */
   onDelete?: () => void;
@@ -94,6 +96,7 @@ export function ClienteFormModal({
   const pushToast = useUiStore((s) => s.pushToast);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { guardando, errorGuardado, guardar, limpiarErrorGuardado } = useGuardado();
   const panelRef = useRef<HTMLDivElement>(null);
   const [telDraft, setTelDraft] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
@@ -145,6 +148,7 @@ export function ClienteFormModal({
     if (editing?.paisId) fetchRegiones(editing.paisId);
     if (editing?.regionId) fetchCiudades(editing.regionId);
     setErrors({});
+    limpiarErrorGuardado();
     setTelDraft("");
     setEmailDraft("");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draftKey se deriva de `editing`, y pushToast es estable
@@ -158,6 +162,7 @@ export function ClienteFormModal({
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     // Al corregir un campo se quita su aviso de error (antes seguía en rojo hasta volver a guardar).
+    limpiarErrorGuardado();
     setErrors((e) => {
       if (!(key in e)) return e;
       const { [key as string]: _quitado, ...resto } = e;
@@ -253,7 +258,7 @@ export function ClienteFormModal({
     reader.readAsText(file);
   }
 
-  function handleSave() {
+  async function handleSave() {
     const nextErrors: Record<string, string> = {};
     if (!form.nombre.trim()) nextErrors.nombre = "El nombre del cliente es requerido";
     setErrors(nextErrors);
@@ -291,12 +296,12 @@ export function ClienteFormModal({
       telefonos: [...form.telefonos, ...(telDraft.trim() ? [{ telefono: telDraft.trim(), etiqueta: "" }] : [])].filter((t) => t.telefono.trim()),
       emails: [...form.emails, ...(emailDraft.trim() ? [{ email: emailDraft.trim(), etiqueta: "" }] : [])].filter((e) => e.email.trim()),
     };
-    clearFormDraft(draftKey);
-    onSave(input);
+    // El borrador solo se borra si se guardó: si falló y cierra, lo escrito sigue ahí al volver.
+    if (await guardar(() => onSave(input))) clearFormDraft(draftKey);
   }
 
   return (
-    <Drawer open={open} onClose={onClose} panelRef={panelRef}>
+    <Drawer open={open} onClose={onClose} etiqueta={editing ? "Editar cliente" : "Registrar cliente"} panelRef={panelRef}>
       <FormDrawerHeader
         eyebrow={editing ? "Editar cliente" : "Registrar cliente"}
         title={editing ? editing.nombre || "Datos del cliente" : "Datos del nuevo cliente"}
@@ -367,7 +372,7 @@ export function ClienteFormModal({
                 onChange={(v) => set("ciudadId", v)}
                 placeholder="Seleccionar…"
                 disabled={!form.regionId}
-                disabledHint="— elige departamento primero —"
+                disabledHint={`— elige ${(paises.find((p) => p.id === form.paisId)?.etiquetaRegion || "Departamento").toLowerCase()} primero —`}
                 options={cityOptions.map((c) => ({ value: c.id, label: c.nombre }))}
               />
             </Field>
@@ -439,7 +444,7 @@ export function ClienteFormModal({
                   <button
                     type="button"
                     onClick={addTelefono}
-                    className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+                    className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
                   >
                     Agregar
                   </button>
@@ -487,7 +492,7 @@ export function ClienteFormModal({
                   <button
                     type="button"
                     onClick={addEmail}
-                    className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+                    className="flex h-[46px] flex-shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-4 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
                   >
                     Agregar
                   </button>
@@ -525,7 +530,7 @@ export function ClienteFormModal({
         </FormDrawerSection>
       </FormDrawerBody>
 
-      <FormDrawerFooter>
+      <FormDrawerFooter error={errorGuardado}>
         {editing && onDelete && (
           <div className="mr-auto">
             <DeleteOrRequestButton tipoEntidad="cliente" entidadId={editing.id} nombre={editing.nombre} onDelete={onDelete} />
@@ -540,10 +545,11 @@ export function ClienteFormModal({
         </button>
         <button
           type="button"
-          onClick={handleSave}
-          className="h-11 cursor-pointer rounded-[var(--radius-md)] bg-teal-mid px-5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+          onClick={() => void handleSave()}
+          disabled={guardando}
+          className="h-11 cursor-pointer disabled:cursor-wait disabled:opacity-60 rounded-[var(--radius-md)] bg-teal-mid px-5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
         >
-          {editing ? "Guardar cambios" : "Registrar cliente"}
+          {guardando ? "Guardando…" : editing ? "Guardar cambios" : "Registrar cliente"}
         </button>
       </FormDrawerFooter>
     </Drawer>

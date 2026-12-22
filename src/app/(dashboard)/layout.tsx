@@ -13,7 +13,7 @@ import { textos } from "@/lib/textos";
 import { presenciaApi } from "@/services/api/presencia-service";
 import { useAuthStore } from "@/store/auth-store";
 import { usePageToolbarStore, type SearchSuggestion } from "@/store/page-toolbar-store";
-import { NAV } from "@/lib/nav-items";
+import { NAV, navPara } from "@/lib/nav-items";
 import { rememberSection } from "@/lib/last-section";
 import { Button } from "@/components/ui/primitives";
 import { ImportExportBar } from "@/components/ui/ImportExportBar";
@@ -204,7 +204,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           className={clsx("mb-9 flex items-center gap-2.5 overflow-hidden", railExpanded ? "px-1" : "justify-center")}
         >
           <span
-            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[4px] bg-green text-text"
+            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[4px] bg-green text-ink"
             aria-hidden
           >
             <Network size={16} strokeWidth={2.1} />
@@ -213,7 +213,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </Link>
 
         <nav className={clsx("flex flex-col gap-1", railExpanded ? "items-stretch" : "items-center")}>
-          {NAV.map((item) => {
+          {navPara(NAV, user.rol).map((item) => {
             const active = pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
@@ -261,7 +261,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           {railExpanded ? (
             <div className="flex items-center gap-2.5 border-t border-white/10 pt-3.5">
-              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green text-[12px] font-semibold text-text">
+              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green text-[12px] font-semibold text-ink">
                 {user.initials}
               </span>
               <div className="min-w-0 flex-1">
@@ -299,7 +299,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Cuenta"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-green text-[12px] font-semibold text-text"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-green text-[12px] font-semibold text-ink"
               >
                 {user.initials}
               </button>
@@ -339,7 +339,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <div className={styles.mobileHeader}>
         <Link href="/inicio" aria-label="Nexit" className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[4px] bg-green text-text" aria-hidden>
+          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[4px] bg-green text-ink" aria-hidden>
             <Network size={16} strokeWidth={2.1} />
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-text">Nexit</span>

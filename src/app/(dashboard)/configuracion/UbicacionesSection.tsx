@@ -129,7 +129,7 @@ export function UbicacionesSection() {
       pushToast("País eliminado", "success");
       setPaisAEliminar(null);
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo eliminar -- puede tener ciudades o registros que dependen de él", "danger");
+      pushToast(err instanceof Error ? err.message : "No se pudo eliminar. Puede tener ciudades o registros que dependen de él", "danger");
     }
   }
 

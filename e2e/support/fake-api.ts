@@ -44,10 +44,10 @@ export function crearDatos() {
   const ciudad = { id: "ciu-med", regionId: region.id, nombre: "Medellín" };
   const estadosProyecto = [
     { id: "est-plan", nombre: "Planeación interna", fase: 1, orden: 1 },
-    { id: "est-prop", nombre: "Propuesta enviada", fase: 2, orden: 1 },
-    { id: "est-curso", nombre: "En curso", fase: 2, orden: 2 },
-    { id: "est-fact", nombre: "Facturado", fase: 3, orden: 1 },
-    { id: "est-cerr", nombre: "Cerrado", fase: 3, orden: 2 },
+    { id: "est-prop", nombre: "Propuesta enviada", fase: 2, orden: 2 },
+    { id: "est-curso", nombre: "En curso", fase: 2, orden: 3 },
+    { id: "est-fact", nombre: "Facturado", fase: 3, orden: 4 },
+    { id: "est-cerr", nombre: "Cerrado", fase: 3, orden: 5 },
   ];
   const clientes: Fila[] = [
     {
@@ -204,6 +204,12 @@ export async function simularBackend(page: Page): Promise<FakeApi> {
   return api;
 }
 
+/** Mismos valores que ck_proveedores_presupuesto y ck_proveedores_cobertura en Nexit_Back: con otro texto la base rechaza el guardado. */
+const PRESUPUESTOS_BD = ["$ Bajo (<20k)", "$$ Medio (20k–100k)", "$$$ Alto (100k–500k)", "$$$$ Premium (>500k)"];
+const COBERTURAS_BD = ["Solo ciudad", "Regional", "Nacional", "Internacional"];
+const chocaConLaBase = (c: Record<string, unknown>) =>
+  (c.presupuesto != null && !PRESUPUESTOS_BD.includes(String(c.presupuesto))) || (c.cobertura != null && !COBERTURAS_BD.includes(String(c.cobertura)));
+
 const ok = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 const vacio = (route: Route, status = 204) => route.fulfill({ status, body: "" });
@@ -313,6 +319,8 @@ async function responder(route: Route, d: Datos, api: FakeApi) {
     if (metodo === "POST") {
       if (duplicado()) return negocio(route, 409, "Ya existe un registro con ese nombre.");
       const fila = { ...cuerpo, id: nuevoId(), nombre } as Fila;
+      // Como en la base real: el orden es único en toda la lista, y el back corre los siguientes.
+      if (typeof fila.orden === "number" && lista.some((x) => x.orden === fila.orden)) lista.forEach((x) => { if (Number(x.orden) >= Number(fila.orden)) x.orden = Number(x.orden) + 1; });
       lista.push(fila);
       return ok(route, fila, 201);
     }
@@ -320,6 +328,8 @@ async function responder(route: Route, d: Datos, api: FakeApi) {
     if (!fila) return negocio(route, 404, "No existe.");
     if (metodo === "PUT") {
       if (duplicado(fila.id)) return negocio(route, 409, "Ya existe un registro con ese nombre.");
+      const ocupa = cuerpo.orden === undefined ? undefined : lista.find((x) => x.id !== fila.id && x.orden === cuerpo.orden);
+      if (ocupa) ocupa.orden = fila.orden;
       Object.assign(fila, cuerpo);
       return ok(route, fila);
     }
@@ -520,6 +530,7 @@ async function entidades(
       if (tipo !== "proyectos" && lista.some((x) => String(x.nombre).toLowerCase() === nombre.toLowerCase()))
         return ok(route, { title: "One or more validation errors occurred.", status: 400, errors: { Nombre: [`Ya existe un ${singular} con ese nombre.`] } }, 400);
       if (tipo === "proyectos" && cuerpo.gerenteId && !esAdmin) return vacio(route, 403);
+      if (tipo === "proveedores" && chocaConLaBase(cuerpo)) return negocio(route, 409, "La operación no pudo completarse por una restricción de datos.");
       const fila = { ...cuerpo, id: nuevoId(), version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), colaboradores: [] } as Fila;
       if (tipo === "proyectos" && rol === "manager") fila.gerenteId = IDS.manager;
       lista.push(fila);
@@ -537,6 +548,7 @@ async function entidades(
         return negocio(route, 409, "Otra persona modificó este registro mientras lo editabas.", "conflicto_edicion");
       const nombre = String(cuerpo.nombre ?? "").trim();
       if (!nombre) return ok(route, { title: "One or more validation errors occurred.", status: 400, errors: { Nombre: ["El nombre es obligatorio."] } }, 400);
+      if (tipo === "proveedores" && chocaConLaBase(cuerpo)) return negocio(route, 409, "La operación no pudo completarse por una restricción de datos.");
       Object.assign(fila, cuerpo, { version: Number(fila.version) + 1, updatedAt: new Date().toISOString() });
       return ok(route, fila);
     }
@@ -549,6 +561,20 @@ async function entidades(
     }
   }
 
+  // Como el back: solo el Project Manager del proyecto o un admin; el promedio del proveedor se recalcula.
+  if (tipo === "proyectos" && r2 === "proveedores" && r4 === "calificacion" && metodo === "PUT") {
+    if (!esAdmin && fila.gerenteId !== IDS[rol]) return negocio(route, 403, "Solo el Project Manager de este proyecto o un administrador puede calificar a sus proveedores.");
+    if (!(fila.proveedorIds as string[]).includes(r3)) return negocio(route, 400, "Ese proveedor no está asignado a este proyecto.");
+    const nota = { proveedorId: r3, calificacion: (cuerpo.calificacion ?? null) as number | null, calificadoEn: cuerpo.calificacion ? new Date().toISOString() : null };
+    const otras = notasDe(fila).filter((c) => c.proveedorId !== r3);
+    fila.calificacionesProveedores = nota.calificacion === null ? otras : [...otras, nota];
+    const todas = d.proyectos.flatMap(notasDe).filter((c) => c.proveedorId === r3).map((c) => c.calificacion ?? 0);
+    Object.assign(d.proveedores.find((p) => p.id === r3)!, {
+      scoreProyectos: todas.length ? Math.round((todas.reduce((a, b) => a + b, 0) / todas.length) * 10) / 10 : null,
+      proyectosCalificados: todas.length,
+    });
+    return ok(route, nota);
+  }
   if (r2 === "colaboradores") {
     const yo = d.usuarios.find((u) => u.id === IDS[rol])!;
     const otros = (fila.colaboradores as { usuarioId: string }[]).filter((c) => c.usuarioId !== yo.id);
@@ -598,6 +624,8 @@ async function entidades(
   }
   return noSimulado(route, api);
 }
+
+const notasDe = (p: Fila) => (p.calificacionesProveedores ?? []) as { proveedorId: string; calificacion: number | null }[];
 
 function paginaProyectos(d: Datos, url: URL) {
   const q = (url.searchParams.get("q") ?? "").toLowerCase();

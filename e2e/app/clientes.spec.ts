@@ -80,6 +80,20 @@ test.describe("Clientes", () => {
     await page.getByPlaceholder("Ej. Grupo Vitalis").fill("grupo vitalis");
     await page.getByRole("button", { name: "Registrar cliente" }).click();
     await expect(page.getByText("Ya existe un cliente con ese nombre.").first()).toBeVisible();
+    // El motivo sigue a la vista cuando el aviso flotante ya se fue, y se quita al corregir.
+    const motivo = page.getByText(/^No se guardó:/);
+    await expect(motivo).toBeVisible();
+    await page.getByPlaceholder("Ej. Grupo Vitalis").fill("Grupo Vitalis Norte");
+    await expect(motivo).toHaveCount(0);
+  });
+
+  test("doble clic en Registrar guarda una sola vez", async ({ page, entrarComo, api }) => {
+    await entrarComo("miembro", "/clientes");
+    await page.getByRole("button", { name: "Nuevo cliente" }).last().click();
+    await page.getByPlaceholder("Ej. Grupo Vitalis").fill("Doble Clic SAS");
+    await page.getByRole("button", { name: "Registrar cliente" }).dblclick();
+    await expect(aviso(page, "Cliente agregado")).toBeVisible();
+    expect(api.llamadas.filter((l) => l.metodo === "POST" && l.ruta === "/api/clientes")).toHaveLength(1);
   });
 
   test("editar y guardar manda la versión y actualiza la lista", async ({ page, entrarComo, api }) => {
@@ -208,5 +222,12 @@ test.describe("Clientes", () => {
 
     await page.getByRole("button", { name: "Agregar contacto a «Café Andino»" }).click();
     await expect(page.getByRole("dialog").filter({ hasText: "Editar cliente" }).last()).toBeVisible();
+  });
+
+  test("con teclado la ficha se abre desde el nombre de la tarjeta", async ({ page, entrarComo }) => {
+    await entrarComo("super_admin");
+    await page.getByRole("button", { name: "Grupo Vitalis", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Cliente: Grupo Vitalis" })).toBeVisible();
   });
 });

@@ -79,26 +79,55 @@ test.describe("Acceso", () => {
     await expect(page).toHaveURL(/\/inicio$/);
   });
 
-  test("un invitado nuevo crea su contraseña, completa el perfil y entra", async ({ page, api }) => {
-    // Que "nuevo" vuelva a no tener contraseña aunque esta prueba ya haya corrido antes.
-    await fetch("http://localhost:54321/qa/reset");
-    await abrirLogin(page);
-    await escribirCorreo(page, "qa.nuevo@agencianextmkt.com");
-    const enviar = page.getByRole("button", { name: "Enviar código" });
-    if (await enviar.isVisible().catch(() => false)) await enviar.click();
-    await page.getByPlaceholder("000000").fill("123456");
-    await page.getByPlaceholder("000000").press("Enter");
-    await page.getByPlaceholder(/^Tu (nueva )?contraseña$/).fill("Clave-Nueva-2027!");
-    await page.getByPlaceholder(/^Repite tu (nueva )?contraseña$/).fill("Clave-Nueva-2027!");
-    await page.getByPlaceholder(/^Repite tu (nueva )?contraseña$/).press("Enter");
-    await expect(page).toHaveURL(/\/registro$/);
-    await expect(page.getByText("Sara Super te invitó")).toBeVisible();
-    await page.getByPlaceholder("Tu nombre").fill("Nora");
-    await page.getByPlaceholder("Tu apellido").fill("Nueva");
-    await page.getByPlaceholder("Tu apellido").press("Enter");
-    await expect(page).toHaveURL(/\/inicio$/);
-    expect(api.datos.usuarios.some((u) => u.nombre === "Nora" && u.apellido === "Nueva")).toBe(true);
-    expect(api.datos.invitaciones.find((i) => i.id === "inv-nuevo")?.estado).toBe("Aceptada");
+  test("un enlace de invitación vencido o ya usado explica cómo entrar", async ({ page, api }) => {
+    void api;
+    await page.goto("/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
+    await expect(page.getByText(/El enlace de tu correo ya se usó o venció/)).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  // Usan la misma cuenta invitada del Supabase falso, así que van una después de la otra.
+  test.describe("invitado nuevo", () => {
+    test.describe.configure({ mode: "serial" });
+
+    test("un invitado nuevo crea su contraseña, completa el perfil y entra", async ({ page, api }) => {
+      // Que "nuevo" vuelva a no tener contraseña aunque esta prueba ya haya corrido antes.
+      await fetch("http://localhost:54321/qa/reset");
+      await abrirLogin(page);
+      await escribirCorreo(page, "qa.nuevo@agencianextmkt.com");
+      const enviar = page.getByRole("button", { name: "Enviar código" });
+      if (await enviar.isVisible().catch(() => false)) await enviar.click();
+      await page.getByPlaceholder("000000").fill("123456");
+      await page.getByPlaceholder("000000").press("Enter");
+      await page.getByPlaceholder(/^Tu (nueva )?contraseña$/).fill("Clave-Nueva-2027!");
+      await page.getByPlaceholder(/^Repite tu (nueva )?contraseña$/).fill("Clave-Nueva-2027!");
+      await page.getByPlaceholder(/^Repite tu (nueva )?contraseña$/).press("Enter");
+      await expect(page).toHaveURL(/\/registro$/);
+      await expect(page.getByText("Sara Super te invitó")).toBeVisible();
+      await page.getByPlaceholder("Tu nombre").fill("Nora");
+      await page.getByPlaceholder("Tu apellido").fill("Nueva");
+      await page.getByPlaceholder("Tu apellido").press("Enter");
+      await expect(page).toHaveURL(/\/inicio$/);
+      expect(api.datos.usuarios.some((u) => u.nombre === "Nora" && u.apellido === "Nueva")).toBe(true);
+      expect(api.datos.invitaciones.find((i) => i.id === "inv-nuevo")?.estado).toBe("Aceptada");
+    });
+
+    test("el botón del correo de invitación abre el registro, y al terminar entra", async ({ page, api }) => {
+      await fetch("http://localhost:54321/qa/reset");
+      const sesion = (await (await fetch("http://localhost:54321/qa/session?rol=nuevo")).json()) as { access_token: string; refresh_token: string };
+      // Así vuelve Supabase después de validar el enlace del correo.
+      await page.goto(`/#access_token=${sesion.access_token}&expires_in=3600&refresh_token=${sesion.refresh_token}&token_type=bearer&type=invite`);
+      await expect(page).toHaveURL(/\/registro$/);
+      await expect(page.getByText("Sara Super te invitó")).toBeVisible();
+      await page.getByPlaceholder("Tu nombre").fill("Nora");
+      await page.getByPlaceholder("Tu apellido").fill("Nueva");
+      await page.getByPlaceholder("Tu apellido").press("Enter");
+      await page.getByPlaceholder("Tu nueva contraseña", { exact: true }).fill("Clave-Nueva-2027!");
+      await page.getByPlaceholder("Repite tu nueva contraseña").fill("Clave-Nueva-2027!");
+      await page.getByPlaceholder("Repite tu nueva contraseña").press("Enter");
+      await expect(page).toHaveURL(/\/inicio$/);
+      expect(api.datos.invitaciones.find((i) => i.id === "inv-nuevo")?.estado).toBe("Aceptada");
+    });
   });
 
   test("una cuenta desactivada se saca con aviso", async ({ page, entrarComo }) => {

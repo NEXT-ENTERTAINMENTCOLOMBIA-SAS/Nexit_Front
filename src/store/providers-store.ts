@@ -17,6 +17,8 @@ interface ProvidersState {
   addProvider: (input: ProveedorInput) => Promise<Proveedor>;
   updateProvider: (id: string, input: ProveedorInput) => Promise<Proveedor>;
   removeProvider: (id: string) => Promise<void>;
+  /** Vuelve a pedir un proveedor (p. ej. tras calificarlo en un proyecto, que cambia su promedio). */
+  recargarProvider: (id: string) => Promise<void>;
   marcarColaborador: (id: string) => Promise<void>;
   quitarColaborador: (id: string) => Promise<void>;
 }
@@ -58,6 +60,10 @@ export const useProvidersStore = create<ProvidersState>((set, get) => ({
   removeProvider: async (id) => {
     await proveedoresApi.remove(id);
     set((state) => ({ items: state.items.filter((p) => p.id !== id) }));
+  },
+  recargarProvider: async (id) => {
+    const fresh = await proveedoresApi.getById(id);
+    set((state) => ({ items: state.items.map((p) => (p.id === id ? fresh : p)) }));
   },
   marcarColaborador: async (id) => {
     await proveedoresApi.marcarColaborador(id);

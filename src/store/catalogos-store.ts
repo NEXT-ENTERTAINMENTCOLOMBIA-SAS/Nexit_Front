@@ -202,7 +202,9 @@ export const useCatalogosStore = create<CatalogosState>((set, get) => ({
   },
   addEstadoProyecto: async (input) => {
     const creado = await catalogosApi.estadosProyecto.create(input);
-    set((state) => ({ estadosProyecto: [...state.estadosProyecto, creado] }));
+    // El orden es único entre todas las fases: al entrar uno nuevo, el back corre los siguientes.
+    const estadosProyecto = await catalogosApi.estadosProyecto.list().catch(() => null);
+    set((state) => ({ estadosProyecto: estadosProyecto ?? [...state.estadosProyecto, creado] }));
     return creado;
   },
   updateEstadoProyecto: async (id, input) => {
@@ -212,7 +214,8 @@ export const useCatalogosStore = create<CatalogosState>((set, get) => ({
   },
   addEtapaCliente: async (input) => {
     const creada = await catalogosApi.etapasCliente.create(input);
-    set((state) => ({ etapasCliente: [...state.etapasCliente, creada] }));
+    const etapasCliente = await catalogosApi.etapasCliente.list().catch(() => null);
+    set((state) => ({ etapasCliente: etapasCliente ?? [...state.etapasCliente, creada] }));
     return creada;
   },
   updateEtapaCliente: async (id, input) => {

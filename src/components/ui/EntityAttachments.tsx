@@ -88,6 +88,8 @@ export function EntityAttachments<T extends AttachmentLike>({
   const [adjuntos, setAdjuntos] = useState<T[]>([]);
   const [loading, setLoading] = useState(entityId !== null);
   const [uploading, setUploading] = useState(false);
+  const [errorCarga, setErrorCarga] = useState(false);
+  const [intento, setIntento] = useState(0);
   // id del adjunto que se está descargando ahora mismo (pidiendo la URL firmada) --
   // por id y no un booleano global, porque puede haber varios adjuntos en la lista.
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -100,10 +102,14 @@ export function EntityAttachments<T extends AttachmentLike>({
     api
       .list(entityId)
       .then((items) => {
-        if (!cancelled) setAdjuntos(items);
+        if (cancelled) return;
+        setAdjuntos(items);
+        setErrorCarga(false);
       })
       .catch(() => {
-        if (!cancelled) setAdjuntos([]);
+        if (cancelled) return;
+        setAdjuntos([]);
+        setErrorCarga(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -112,7 +118,7 @@ export function EntityAttachments<T extends AttachmentLike>({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `api` es un objeto de funciones estable (el módulo del servicio), no necesita entrar a las deps
-  }, [entityId]);
+  }, [entityId, intento]);
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -310,7 +316,7 @@ export function EntityAttachments<T extends AttachmentLike>({
         <button
           type="button"
           onClick={addLink}
-          className="flex h-10 flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-green hover:text-text"
+          className="flex h-10 flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-green hover:text-ink"
         >
           <Link2 size={14} strokeWidth={2} />
           Agregar
@@ -319,7 +325,13 @@ export function EntityAttachments<T extends AttachmentLike>({
 
       <div className="flex flex-col gap-2">
         {loading && <div className="py-2 text-center text-xs text-text-3">Cargando…</div>}
-        {!loading && list.length === 0 && (
+        {!loading && errorCarga && entityId !== null && (
+          <div role="alert" className="py-2 text-center text-xs text-red">
+            No se pudieron cargar los archivos.{" "}
+            <button type="button" onClick={() => setIntento((n) => n + 1)} className="cursor-pointer font-semibold text-text underline">Reintentar</button>
+          </div>
+        )}
+        {!loading && !(errorCarga && entityId !== null) && list.length === 0 && (
           <div className="py-2 text-center text-xs text-text-3">Sin archivos ni links aún</div>
         )}
         {list.map((a) => {

@@ -63,6 +63,23 @@ test.describe("Usuarios y solicitudes (admin)", () => {
 });
 
 test.describe("Permisos por rol", () => {
+  test("el menú solo muestra Usuarios y Configuración a administradores", async ({ page, entrarComo }) => {
+    await entrarComo("miembro", "/inicio");
+    await expect(page.getByRole("link", { name: "Clientes" }).first()).toBeVisible();
+    await expect(page.locator('a[href="/usuarios"], a[href="/configuracion"]')).toHaveCount(0);
+    await entrarComo("admin", "/inicio");
+    await expect(page.locator('aside a[href="/usuarios"]')).toBeVisible();
+    await expect(page.locator('aside a[href="/configuracion"]')).toBeVisible();
+  });
+
+  test("en el celular se lee el nombre completo de cada Project Manager", async ({ page, entrarComo }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await entrarComo("super_admin", "/project-managers");
+    const nombre = page.locator("main").getByText("Mario Manager", { exact: true });
+    await expect(nombre).toBeVisible();
+    expect(await nombre.evaluate((e) => e.clientWidth > 60 && e.scrollWidth <= e.clientWidth)).toBe(true);
+  });
+
   test("un miembro ve el aviso de solo administradores en Usuarios y Configuración", async ({ page, entrarComo }) => {
     await entrarComo("miembro", "/usuarios");
     await expect(page.getByText(/solo (para )?administradores/i).first()).toBeVisible();
@@ -78,7 +95,7 @@ test.describe("Permisos por rol", () => {
     await page.context().clearCookies();
     await entrarComo("manager", "/project-managers");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mis proyectos");
-    await page.getByText("Mario Manager").first().click();
+    await page.locator("main").getByText("Mario Manager", { exact: true }).first().click();
     await expect(page.getByText("Lanzamiento Vitalis 2027").first()).toBeVisible();
     await expect(page.getByText("Feria Café Andino")).toHaveCount(0);
   });
@@ -138,7 +155,7 @@ test.describe("Eliminar un proyecto con director a cargo", () => {
 test.describe("Project Managers (admin)", () => {
   test("resumen y detalle por pestañas", async ({ page, entrarComo }) => {
     await entrarComo("admin", "/project-managers");
-    await page.getByText("Mario Manager").first().click();
+    await page.locator("main").getByText("Mario Manager", { exact: true }).first().click();
     await expect(page.getByText("Lanzamiento Vitalis 2027").first()).toBeVisible();
     await page.getByRole("button", { name: "Proveedores" }).last().click();
     await expect(page.getByText("Sonido Total").first()).toBeVisible();
@@ -178,11 +195,61 @@ test.describe("Configuración (admin)", () => {
     await expect(aviso(page, /hay registros que lo están usando/)).toBeVisible();
   });
 
+  test("estados de proyecto: agregar en una fase intermedia y moverlo conserva el orden", async ({ page, entrarComo, api }) => {
+    await entrarComo("admin", "/configuracion");
+    await page.getByRole("button", { name: /^Fases y estados de proyecto/ }).click();
+    const nuevo = page.getByPlaceholder("Nuevo estado en Con decisión del cliente…");
+    await nuevo.fill("Aprobado");
+    await nuevo.press("Enter");
+    await expect(aviso(page, "Estado agregado")).toBeVisible();
+    const orden = () => [...api.datos.estadosProyecto].sort((a, b) => Number(a.orden) - Number(b.orden)).map((e) => e.nombre);
+    expect(orden()).toEqual(["Planeación interna", "Propuesta enviada", "En curso", "Aprobado", "Facturado", "Cerrado"]);
+    const fila = page.locator("div").filter({ has: page.getByText("Aprobado", { exact: true }) }).filter({ has: page.getByRole("button", { name: "Subir" }) }).last();
+    await fila.getByRole("button", { name: "Subir" }).click();
+    await expect.poll(orden).toEqual(["Planeación interna", "Propuesta enviada", "Aprobado", "En curso", "Facturado", "Cerrado"]);
+    await expect.poll(() => new Set(api.datos.estadosProyecto.map((e) => e.orden)).size).toBe(6);
+  });
+
   test("cada sección de Configuración abre sin errores", async ({ page, entrarComo }) => {
     await entrarComo("super_admin", "/configuracion");
     for (const seccion of ["Roles", "Usuarios", "Dominios de correo", "Ubicaciones", "Categorías de proveedor", "Servicios", "Estados de proveedor", "Fases y estados de proyecto", "Etapas de proceso comercial", "Tipos de proyecto", "Prioridades", "Sedes de Next", "Estados de la propuesta", "Áreas de seguimiento"]) {
       await page.getByRole("button", { name: new RegExp(`^${seccion}`) }).first().click();
       await expect(page.getByRole("heading", { name: seccion }).or(page.getByText(seccion).nth(1))).toBeVisible();
     }
+  });
+});
+
+test.describe("Cuando el servidor falla", () => {
+  test("Usuarios lo dice en vez de mostrar el equipo vacío, y Reintentar lo carga", async ({ page, entrarComo }) => {
+    await entrarComo("admin", "/clientes");
+    await page.route(/\/api\/usuarios$/, (r) => r.fulfill({ status: 500, json: { statusCode: 500, message: "Ocurrió un error interno" } }));
+    await page.locator('aside a[href="/usuarios"]').click();
+    await expect(page.getByText("No se pudo cargar el equipo.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Todavía no hay nadie/)).toHaveCount(0);
+    await page.unroute(/\/api\/usuarios$/);
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(page.getByRole("row", { name: /Ana Admin/ })).toBeVisible();
+  });
+
+  test("Configuración avisa que las listas no cargaron, y Reintentar quita el aviso", async ({ page, entrarComo }) => {
+    await page.route(/\/api\/.*servicios/, (r) => r.fulfill({ status: 500, json: { statusCode: 500, message: "Ocurrió un error interno" } }));
+    await entrarComo("admin", "/configuracion");
+    const alerta = page.locator("main").getByRole("alert").filter({ hasText: "No se pudieron cargar las listas" });
+    await expect(alerta).toBeVisible();
+    await page.unroute(/\/api\/.*servicios/);
+    await alerta.getByRole("button", { name: "Reintentar" }).click();
+    await expect(alerta).toHaveCount(0);
+  });
+
+  test("Archivos y links dice que no cargaron en vez de parecer vacío, y Reintentar los trae", async ({ page, entrarComo }) => {
+    await entrarComo("admin", "/clientes");
+    await page.route(/\/api\/clientes\/[^/]+\/adjuntos$/, (r) => r.fulfill({ status: 500, json: { statusCode: 500, message: "Ocurrió un error interno" } }));
+    await page.getByRole("button", { name: "Editar Café Andino", exact: true }).click();
+    const formulario = page.getByRole("dialog", { name: "Editar cliente" });
+    await expect(formulario.getByText("No se pudieron cargar los archivos.")).toBeVisible();
+    await expect(formulario.getByText("Sin archivos ni links aún")).toHaveCount(0);
+    await page.unroute(/\/api\/clientes\/[^/]+\/adjuntos$/);
+    await formulario.getByRole("button", { name: "Reintentar" }).click();
+    await expect(formulario.getByText("No se pudieron cargar los archivos.")).toHaveCount(0);
   });
 });

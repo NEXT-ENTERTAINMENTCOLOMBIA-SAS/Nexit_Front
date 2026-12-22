@@ -14,15 +14,19 @@ import {
   DrawerHeader,
   DrawerIconButton,
 } from "@/components/ui/Drawer";
+import { StarRatingRapida } from "@/components/ui/StarRating";
 import { EntityAttachments } from "@/components/ui/EntityAttachments";
 import { HistorialTimeline } from "@/components/ui/HistorialTimeline";
 import { Textarea } from "@/components/ui/form";
 import { AREA_SEGUIMIENTO_COLORS, PROJECT_STATUS_COLORS, PROVIDER_STATUS_COLORS, statusColor } from "@/lib/constants";
 import { fmtDateLong } from "@/lib/format";
+import { puntuacionDe } from "@/lib/puntuacion";
+import { textos } from "@/lib/textos";
 import { historialApi } from "@/services/api/historial-service";
 import { proyectoAdjuntosApi } from "@/services/api/proyecto-adjuntos-service";
 import { proyectosApi } from "@/services/api/proyectos-service";
 import { usuariosApi } from "@/services/api/usuarios-service";
+import { useAuthStore } from "@/store/auth-store";
 import { useCatalogosStore } from "@/store/catalogos-store";
 import { useClientesStore } from "@/store/clientes-store";
 import { formatMoney } from "@/lib/money";
@@ -42,12 +46,17 @@ export function ProjectDetail({
   providers,
   onClose,
   onEdit,
+  onCalificarProveedor,
 }: {
   project: Proyecto | null;
   providers: Proveedor[];
   onClose: () => void;
   onEdit: () => void;
+  /** Guarda las estrellas de un proveedor en este proyecto (null las quita). */
+  onCalificarProveedor: (proveedor: Proveedor, calificacion: number | null) => Promise<void>;
 }) {
+  const user = useAuthStore((s) => s.user);
+  const [calificandoId, setCalificandoId] = useState<string | null>(null);
   const { estadosProyecto, categoriasProveedor, fetchBase } = useCatalogosStore();
   const { items: clientes, fetchAll: fetchClientes } = useClientesStore();
   const [historial, setHistorial] = useState<HistorialCambio[]>([]);
@@ -121,6 +130,18 @@ export function ProjectDetail({
   const cliente = clientes.find((c) => c.id === project.clienteId) ?? null;
   const st = statusColor(PROJECT_STATUS_COLORS, estadoNombre);
   const assigned = project.proveedorIds.map((id) => providers.find((p) => p.id === id)).filter((p): p is Proveedor => Boolean(p));
+  // Misma regla que el back: el Project Manager del proyecto o un administrador.
+  const puedeCalificar = Boolean(user && (user.id === project.gerenteId || user.rol === "admin" || user.rol === "super_admin"));
+  const calificacionDe = (id: string) => project.calificacionesProveedores?.find((c) => c.proveedorId === id)?.calificacion ?? null;
+  async function calificar(p: Proveedor, n: number | null) {
+    if (calificandoId) return;
+    setCalificandoId(p.id);
+    try {
+      await onCalificarProveedor(p, n);
+    } finally {
+      setCalificandoId(null);
+    }
+  }
   const primerTelefono = cliente?.telefonos[0]?.telefono;
   const whatsappHref = primerTelefono ? `https://wa.me/${primerTelefono.replace(/[^\d]/g, "")}` : null;
   const primerEmail = cliente?.emails[0]?.email;
@@ -135,7 +156,7 @@ export function ProjectDetail({
       : "Sin facturar";
 
   return (
-    <Drawer open={Boolean(project)} onClose={onClose} size="detail" wide={wide}>
+    <Drawer open={Boolean(project)} onClose={onClose} etiqueta={`Proyecto: ${project.nombre || "(Sin nombre)"}`} size="detail" wide={wide}>
       <DrawerHeader>
         <div className="min-w-0 flex-1">
           <div className="text-lg font-semibold leading-tight tracking-[-0.025em]">{project.nombre || "(Sin nombre)"}</div>
@@ -200,17 +221,30 @@ export function ProjectDetail({
             <p className="text-sm text-text-3">Sin proveedores asignados todavía.</p>
           ) : (
             <div className="flex flex-col">
+              {puedeCalificar && <p className="pb-1 text-[12px] leading-relaxed text-text-3">{textos.proyectos.calificarProveedores}</p>}
               {assigned.map((p) => {
                 const sc = statusColor(PROVIDER_STATUS_COLORS, p.estado);
                 const catNombre = categoriasProveedor.find((c) => c.id === p.categoriaId)?.nombre;
+                const nota = calificacionDe(p.id);
+                const puntuacion = puntuacionDe(p);
                 return (
-                  <div key={p.id} className="flex items-center gap-2.5 border-b border-divider py-2.5 last:border-b-0">
+                  <div key={p.id} className="flex flex-wrap items-center gap-2.5 border-b border-divider py-2.5 last:border-b-0">
                     <Avatar nombre={p.nombre} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[13px] font-medium">{p.nombre}</div>
-                      <div className="truncate text-[11px] text-text-3">{catNombre}</div>
+                      <div className="truncate text-[11px] text-text-3">{[catNombre, puntuacion !== null && `${puntuacion}/5 en general`].filter(Boolean).join(" · ")}</div>
                     </div>
-                    {typeof p.score === "number" && <Stars n={p.score} />}
+                    {puedeCalificar ? (
+                      <StarRatingRapida
+                        value={nota}
+                        onCalificar={(n) => void calificar(p, n)}
+                        guardando={calificandoId === p.id}
+                        etiqueta={textos.proyectos.calificacionDe(p.nombre)}
+                        etiquetaEstrella={(n) => textos.proyectos.calificarProveedorCon(p.nombre, n)}
+                      />
+                    ) : (
+                      nota !== null && <Stars n={nota} />
+                    )}
                     <Badge bg={sc.bg} color={sc.c} className="ml-1">
                       {p.estado}
                     </Badge>
@@ -246,7 +280,7 @@ export function ProjectDetail({
             href={whatsappHref}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-teal-mid px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+            className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-teal-mid px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
           >
             <MessageCircle size={15} strokeWidth={1.8} />
             Escribir al cliente
@@ -316,7 +350,7 @@ function Bitacora({ proyectoId }: { proyectoId: string }) {
           type="button"
           disabled={saving || !nota.trim()}
           onClick={agregar}
-          className="flex h-9 w-fit cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-3 text-[13px] font-medium text-white transition-colors hover:bg-green hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-9 w-fit cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] bg-teal-mid px-3 text-[13px] font-medium text-white transition-colors hover:bg-green hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Plus size={14} strokeWidth={2} />
           {saving ? "Guardando…" : "Agregar nota"}

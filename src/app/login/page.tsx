@@ -11,7 +11,7 @@ import { Intro } from "@/components/ui/Intro";
 import { useUiStore } from "@/store/ui-store";
 import { authApi } from "@/services/api";
 import { ApiError } from "@/lib/api-client";
-import { supabase } from "@/lib/supabase-client";
+import { enlaceInvitacion, entradaPorInvitacion, supabase } from "@/lib/supabase-client";
 import { validatePassword } from "@/lib/password-policy";
 import { PASSWORD_SET_METADATA, confirmarContrasenaEnBackend, tieneContrasenaMarcada, guardarContrasena } from "@/lib/password-status";
 import { esDominioPermitido, mensajeDominioNoPermitido } from "@/lib/dominios-correo";
@@ -111,6 +111,7 @@ export default function LoginPage() {
   const [marcaPorVerificar, setMarcaPorVerificar] = useState(false);
   // Aviso cuando el dashboard cerró la sesión porque la cuenta está desactivada (?motivo=cuenta-inactiva).
   const [avisoCuentaInactiva, setAvisoCuentaInactiva] = useState(false);
+  const [invitacionEnlace, setInvitacionEnlace] = useState<"abriendo" | "vencido" | null>(null);
   // Quien ya tiene contraseña y elige "¿Prefieres iniciar con código?": sin esto, "Enviar código"
   // volvía a consultar la cuenta y lo regresaba al paso de contraseña, sin forma de usar el código.
   const [prefiereCodigo, setPrefiereCodigo] = useState(false);
@@ -128,6 +129,25 @@ export default function LoginPage() {
     setAvisoCuentaInactiva(true);
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
+
+  // Quien llega desde el correo de invitación (ver enlace-invitacion.ts): entra directo a completar su
+  // registro; si el enlace venció o ya se usó, se le dice cómo entrar igual, con un código.
+  useEffect(() => {
+    if (!enlaceInvitacion) return;
+    // Next vuelve a poner la dirección con la que arrancó, así que se limpia también acá.
+    window.history.replaceState(null, "", window.location.pathname);
+    let vigente = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- el enlace solo existe en el navegador
+    if (enlaceInvitacion.tipo === "sesion") setInvitacionEnlace("abriendo");
+    void entradaPorInvitacion.then((adentro) => {
+      if (!vigente) return;
+      if (adentro) router.replace("/registro");
+      else setInvitacionEnlace("vencido");
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [router]);
 
   useEffect(() => {
     let correoRecordado = "";
@@ -323,6 +343,16 @@ export default function LoginPage() {
               Tu cuenta está desactivada, así que se cerró la sesión. Si crees que es un error, habla con un administrador.
             </div>
           )}
+          {invitacionEnlace === "abriendo" && (
+            <div role="status" className="mb-5 rounded-[var(--radius-md)] border border-border bg-surface px-3.5 py-3 text-[13px] leading-[1.5] text-text-2">
+              Abriendo tu invitación…
+            </div>
+          )}
+          {invitacionEnlace === "vencido" && (
+            <div role="alert" className="mb-5 rounded-[var(--radius-md)] border border-border bg-surface px-3.5 py-3 text-[13px] leading-[1.5] text-text-2">
+              El enlace de tu correo ya se usó o venció, pero tu invitación sigue en pie: escribe tu correo y te enviamos un código para entrar.
+            </div>
+          )}
           {step === "email" && (
             <>
               <div className="mb-1.5 text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">Bienvenido</div>
@@ -395,7 +425,7 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-teal-mid hover:underline" onClick={() => !submitting && enviarCodigo()}>
+              <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-text hover:underline" onClick={() => !submitting && enviarCodigo()}>
                 Reenviar código
               </button>
               <button type="button"
@@ -472,7 +502,7 @@ export default function LoginPage() {
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="block text-xs font-medium text-text-2">Contraseña</label>
                 <button type="button"
-                  className="cursor-pointer text-xs text-teal-mid hover:underline"
+                  className="cursor-pointer text-xs text-text hover:underline"
                   onClick={() => {
                     setError(null);
                     setPassword("");
@@ -509,7 +539,7 @@ export default function LoginPage() {
                 )}
               </Button>
               <button type="button"
-                className="mt-3.5 block w-full cursor-pointer text-center text-xs text-teal-mid hover:underline"
+                className="mt-3.5 block w-full cursor-pointer text-center text-xs text-text hover:underline"
                 onClick={() => {
                   setError(null);
                   setPassword("");
@@ -593,7 +623,7 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
-              <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-teal-mid hover:underline" onClick={solicitarRecuperacion}>
+              <button type="button" className="mt-3.5 block w-full cursor-pointer text-center text-xs text-text hover:underline" onClick={solicitarRecuperacion}>
                 Reenviar código
               </button>
               <button

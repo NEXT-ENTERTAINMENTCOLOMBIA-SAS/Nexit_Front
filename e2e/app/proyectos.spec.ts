@@ -208,4 +208,33 @@ test.describe("Proyectos", () => {
     await page.keyboard.press("1");
     await expect.poll(() => api.datos.proyectos.find((p) => p.id === "proy-lanzamiento")?.estadoId).toBe("est-plan");
   });
+
+  test("el Project Manager califica a un proveedor en su proyecto y las estrellas del proveedor son el promedio", async ({ page, entrarComo, api }) => {
+    Object.assign(api.datos.proyectos.find((p) => p.id === "proy-feria")!, {
+      proveedorIds: ["prov-sonido"], calificacionesProveedores: [{ proveedorId: "prov-sonido", calificacion: 2 }],
+    });
+    await entrarComo("manager", "/proyectos?open=proy-lanzamiento");
+    const estrellas = page.getByRole("group", { name: "Calificación de «Sonido Total» en este proyecto" });
+    await estrellas.getByRole("button", { name: /con 5 de 5/ }).click();
+    await expect(aviso(page, "«Sonido Total» quedó con 5 de 5 en este proyecto")).toBeVisible();
+    await expect(estrellas.getByRole("button", { name: /con 5 de 5/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("3.5/5 en general")).toBeVisible();
+    // Las estrellas puestas a mano no se tocan.
+    expect(api.datos.proveedores.find((p) => p.id === "prov-sonido")).toMatchObject({ score: 4, scoreProyectos: 3.5, proyectosCalificados: 2 });
+
+    // En Proveedores se ve el promedio y ya no se edita desde la tarjeta.
+    await page.goto("/proveedores");
+    await expect(page.getByText("3.5", { exact: true })).toBeVisible();
+    await expect(page.getByText("2 proyectos", { exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Calificación de «Sonido Total»" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Calificación de «Catering La Mesa»" })).toBeVisible();
+  });
+
+  test("quien no es el Project Manager ve las estrellas del proyecto pero no las cambia", async ({ page, entrarComo, api }) => {
+    Object.assign(api.datos.proyectos.find((p) => p.id === "proy-lanzamiento")!, { calificacionesProveedores: [{ proveedorId: "prov-sonido", calificacion: 4 }] });
+    await entrarComo("miembro", "/proyectos?open=proy-lanzamiento");
+    const detalle = page.getByRole("dialog").filter({ hasText: "Proveedores asignados" });
+    await expect(detalle.getByRole("img", { name: "4 de 5" })).toBeVisible();
+    await expect(detalle.getByRole("group", { name: /en este proyecto/ })).toHaveCount(0);
+  });
 });

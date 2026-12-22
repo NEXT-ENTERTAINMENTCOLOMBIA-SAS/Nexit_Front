@@ -5,10 +5,72 @@
 > pendiente, se borra de aqui. Para como encaja el front con el resto del sistema, ver
 > `CONTEXTO-PROYECTO.md`.
 
+## Estrellas de proveedores por proyecto (2026-12-22)
+
+- Detalle del proyecto > Proveedores asignados: el Project Manager del proyecto o un admin califica con estrellas; el resto
+  solo las ve. En Proveedores se muestra el promedio y en cuantos proyectos (`src/lib/puntuacion.ts`). Las estrellas a mano
+  solo se editan mientras el proveedor no tenga calificaciones en proyectos.
+- El back nuevo ya esta publicado (su script SQL 37 ya se corrio en produccion el 2026-12-22).
+
+## Recorrido como usuario real (2026-12-22)
+
+- App y back reales sobre una copia aislada: invitacion completa, crear/calificar/borrar cliente, proveedor y proyecto, cada seccion en
+  computador y celular.
+- Formularios de cliente, proveedor y proyecto: si no se pudo guardar, el motivo queda fijo junto al boton (antes solo salia el aviso
+  flotante) y no se pierde el borrador; un doble clic ya no manda dos registros (`src/hooks/use-guardado.ts`).
+- La lupa ya no tapa el texto en "Buscar proveedor" y se limpiaron textos con "--".
+- Verificado: Vitest 208/208, Playwright 126/126, `tsc` y `eslint` limpios. Falta probar correos y almacenamiento reales tras publicar.
+
+## Invitaciones y comentarios de Juliana (2026-12-22)
+
+- El boton del correo de invitacion no dejaba entrar: Supabase vuelve con la sesion en `#access_token` y `@supabase/ssr` (PKCE) la
+  rechaza. Ahora se lee en `src/lib/enlace-invitacion.ts` y lleva a `/registro`; si el enlace vencio, el login explica como entrar con codigo.
+- Volver a invitar a quien ya habia abierto una invitacion cancelada daba "ya tiene una cuenta". El back nuevo la registra y le avisa por
+  correo (necesita `Email:*` configurado en Railway).
+- Inicio: "Para resolver" se llama "Pendientes" y se quito Mis tareas.
+
+## Auditoria completa en copia aislada (2026-12-22)
+
+- App y back reales contra una copia de la base local, con cuentas y archivos simulados (no toca Supabase). Se probo por pantalla,
+  con cada rol: archivos y links, registrar/invitar/editar/desactivar/reactivar/eliminar usuarios, solicitudes, avisos, Excel, Configuracion.
+- Corregido (necesita el back nuevo): no se podia agregar un estado de proyecto en una fase intermedia, ni mover estados o etapas con las
+  flechas. El orden es unico en toda la lista; ahora el back corre o intercambia los puestos.
+- Archivos y links avisa con "Reintentar" si no carga; Usuarios avisa si fallan solicitudes o invitaciones.
+- No se probo: el envio real de correos ni el almacenamiento real de Supabase (son los de produccion).
+- Verificado: Vitest 208/208, Playwright 125/125, `tsc` y `eslint` limpios.
+
+## Revision con sesion real (2026-12-22)
+
+- Con la base local `nexit_dev` y la sesion de Alicia: Inicio, Proveedores y Proyectos daban 500 porque faltaban las columnas
+  del script SQL 37 del back. Ya se corrio en `nexit_dev`; en produccion tambien (2026-12-22).
+- Probado de verdad: crear, editar y borrar cliente, proveedor y proyecto; estrellas por proyecto; bloqueo al borrar un cliente
+  con proyectos. Usuarios y Configuracion avisan con "Reintentar" cuando falla la carga (antes parecian vacios).
+- Ojo: el Supabase de `appsettings.Development.json` (cuentas y archivos) es el MISMO de produccion. Desde local no subir archivos
+  de prueba ni invitar o editar usuarios. Por eso eso no se probo con datos reales.
+- Verificado: Vitest 204/204, Playwright 121/121, `tsc` y `eslint` limpios.
+
+## Auditoria visual (2026-12-22)
+
+- Celular: Project Managers muestra los nombres (nombre arriba, cifras debajo); botones Tabla/Tarjetas/Tablero bajo el titulo;
+  en Usuarios el correo va debajo del nombre; sin hueco encima del titulo en paginas cortas.
+- Modo oscuro: enlaces de las fichas y texto sobre verde legibles (`text-ink` sobre `bg-green`, nunca `text-text`).
+- Usuarios y Configuracion solo salen en el menu de admin/super_admin (`navPara` en `nav-items.ts`); la pagina sigue bloqueando.
+- Inicio: las cifras en 0 no van en rojo. Fichas y formularios con nombre para lectores de pantalla; las tarjetas se abren
+  con teclado desde el nombre.
+- Pendiente menor: los numeros verdes "01, 02" de los formularios tienen poco contraste en modo claro (color del diseno aprobado).
+
+## Errores de la capacitacion (2026-12-22)
+
+- Guardar un proveedor daba "restriccion de datos": el formulario mandaba "$ Bajo (< 20k)" y "$$$$ Premium (> 500k)"
+  con un espacio que la base no acepta, y la cobertura era texto libre. Ahora ambas son listas con los valores
+  exactos (`src/lib/opciones-proveedor.ts`) y el back tambien los reconoce o explica que campo esta mal.
+- Montos en MXN: coma de miles y punto decimal (`src/lib/money.ts`). Antes 1,500,000 quedaba como 1,50.
+- Pendiente (decide Alicia): cliente no tiene campos RFC ni razon social (requiere migracion), y un cliente nuevo
+  siempre entra como Activo: "Prospecto" solo se elige al editarlo.
+
 ## Vistas rapidas (2026-12-17, rama `feat/vistas-rapidas`, sin push)
 
-- `/inicio` es la pagina de entrada: saludo, cifras de la semana, "Para resolver" (flechas y Enter), Mis tareas (guardadas solo en
-  este navegador) y proximos eventos; "Mis proyectos" / "Todo el equipo".
+- `/inicio` es la pagina de entrada: saludo, cifras de la semana, "Pendientes" (flechas y Enter) y proximos eventos; "Mis proyectos" / "Todo el equipo".
 - Proyectos: solo Tabla y Tablero (se quitaron Tarjetas y Vistas guardadas). Estado, Project Manager y proveedor se
   cambian desde la fila, con seleccion multiple, atajos de una tecla (se apagan en el riel) y Deshacer (Ctrl+Z).
   Tablero: "Mover a…" con boton o tecla M, sin arrastrar.

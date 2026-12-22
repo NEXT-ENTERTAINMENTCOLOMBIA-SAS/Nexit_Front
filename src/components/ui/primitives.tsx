@@ -22,7 +22,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * ningún cambio visual al hacer clic/tap (pedido explícito: "el cambio de
  * color en los botones al presionarlos"). */
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "bg-teal-mid text-white hover:bg-green hover:text-text active:bg-teal active:text-white",
+  primary: "bg-teal-mid text-white hover:bg-green hover:text-ink active:bg-teal active:text-white",
   ghost: "bg-surface text-text border border-border hover:bg-gray-light hover:border-border-strong active:bg-border",
   danger: "bg-red-light text-red border border-transparent hover:opacity-85 active:opacity-70",
 };
@@ -130,15 +130,17 @@ export function Stars({ n, size = 13 }: { n: number; size?: number }) {
   // aprobado (kPromStars en el prototipo). Antes quedaron en naranja
   // (#EF9F27) por error; el color real de la calificación en todo el
   // sistema es el mismo verde oscuro que usa "Valoración promedio".
+  // Un promedio (4.5) se redondea a estrellas completas; el número exacto lo dice la etiqueta.
+  const llenas = Math.round(n);
   return (
-    <span className="inline-flex items-center gap-[1px]" aria-label={`${n} de 5`}>
+    <span className="inline-flex items-center gap-[1px]" role="img" aria-label={`${n} de 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
           size={size}
-          strokeWidth={i <= n ? 0 : 1.5}
-          fill={i <= n ? "#00A85A" : "none"}
-          stroke={i <= n ? "#00A85A" : "#C9C6BE"}
+          strokeWidth={i <= llenas ? 0 : 1.5}
+          fill={i <= llenas ? "#00A85A" : "none"}
+          stroke={i <= llenas ? "#00A85A" : "#C9C6BE"}
         />
       ))}
     </span>
@@ -225,7 +227,7 @@ export function StatCard({
           <Icon size={14} strokeWidth={1.8} />
         </span>
       )}
-      <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-text-3">{label}</div>
+      <div className={clsx("font-mono text-[10px] uppercase tracking-[0.12em] text-text-3", Icon && "pr-8")}>{label}</div>
       <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.03em]" style={color ? { color } : undefined}>
         {n}
       </div>
@@ -341,7 +343,7 @@ export function ActiveFilters({
       {chips.map((chip) => (
         <span
           key={chip.key}
-          className="inline-flex h-7 items-center gap-1.5 rounded-[20px] bg-text pl-[11px] pr-2 text-xs text-bg transition-colors hover:bg-green hover:text-text"
+          className="inline-flex h-7 items-center gap-1.5 rounded-[20px] bg-text pl-[11px] pr-2 text-xs text-bg transition-colors hover:bg-green hover:text-ink"
         >
           {chip.label}
           <button
@@ -383,6 +385,7 @@ export function TabButton({
 }: { active: boolean; icon?: LucideIcon; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
+      aria-pressed={active}
       className={clsx(
         // `bg-transparent`/`bg-surface` no pueden ir los dos en la misma clase base: al
         // compilar, Tailwind ordena las utilidades por su posición en la hoja de estilos, no
@@ -391,7 +394,7 @@ export function TabButton({
         // `bg-transparent` de la base le ganaba a `bg-surface` sin importar `active`). Cada
         // rama trae su propio fondo, nunca los dos a la vez.
         "inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius-md)] border-none px-[13px] text-[13px] font-medium text-text transition-colors",
-        active ? "bg-surface shadow-[0_1px_2px_rgba(12,12,12,.1)]" : "bg-transparent hover:bg-bg",
+        active ? "bg-surface shadow-[0_1px_2px_rgba(12,12,12,.1)] [[data-theme=dark]_&]:bg-border-strong" : "bg-transparent hover:bg-bg",
       )}
       {...props}
     >

@@ -29,6 +29,9 @@
   .shell,
   .shell.expanded {
     grid-template-columns: minmax(0, 1fr);
+    /* La cabecera mide lo suyo y el contenido toma el resto: en páginas cortas la fila de la
+       cabecera se estiraba y dejaba un hueco encima del título. */
+    grid-template-rows: auto 1fr;
   }
 }
 

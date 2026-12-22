@@ -49,7 +49,7 @@ describe("Inicio: indicadores", () => {
   });
 });
 
-describe("Inicio: para resolver", () => {
+describe("Inicio: pendientes", () => {
   it("pone primero solicitudes y lo urgente (evento en menos de 30 días), y no incluye proyectos cerrados", () => {
     const ps = [
       proyecto("lejos", { proveedorIds: [], fechaEvento: "2027-06-01T00:00:00Z" }),

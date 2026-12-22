@@ -123,7 +123,7 @@ export function CatalogList({
       pushToast("Eliminado", "success");
       setToDelete(null);
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo eliminar -- puede estar en uso todavía", "danger");
+      pushToast(err instanceof Error ? err.message : "No se pudo eliminar. Puede estar en uso todavía", "danger");
     } finally {
       setDeleting(false);
     }

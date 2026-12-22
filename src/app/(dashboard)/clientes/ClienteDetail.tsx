@@ -111,7 +111,7 @@ export function ClienteDetail({
   const ciudadNombre = ciudadesPorRegion[cliente.regionId ?? ""]?.find((c) => c.id === cliente.ciudadId)?.nombre ?? cliente.ciudad;
 
   return (
-    <Drawer open={Boolean(cliente)} onClose={onClose} size="detail" wide={wide}>
+    <Drawer open={Boolean(cliente)} onClose={onClose} etiqueta={`Cliente: ${cliente.nombre}`} size="detail" wide={wide}>
       <DrawerHeader>
         <Avatar nombre={cliente.nombre} size="lg" />
         <div className="min-w-0 flex-1">
@@ -142,7 +142,7 @@ export function ClienteDetail({
           action={
             <button
               onClick={copyContact}
-              className="cursor-pointer border-none bg-transparent text-xs font-medium text-teal-mid hover:underline"
+              className="cursor-pointer border-none bg-transparent text-xs font-medium text-text hover:underline"
             >
               Copiar
             </button>
@@ -236,7 +236,7 @@ export function ClienteDetail({
                       href={href}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-teal-mid hover:underline"
+                      className="inline-flex items-center gap-1 text-text hover:underline"
                     >
                       {cliente.web} <ExternalLink size={11} strokeWidth={2} />
                     </a>
@@ -276,7 +276,7 @@ export function ClienteDetail({
             href={whatsappHref}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-teal-mid px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-text"
+            className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-teal-mid px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green hover:text-ink"
           >
             <MessageCircle size={15} strokeWidth={1.8} />
             WhatsApp

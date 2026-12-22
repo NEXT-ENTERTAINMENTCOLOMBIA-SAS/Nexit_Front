@@ -23,6 +23,7 @@ import { MenuRapido } from "@/components/ui/MenuRapido";
 import { BarraSeleccion, BotonBarra, BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
 import { useCambiosRapidos } from "@/hooks/use-cambios-rapidos";
 import { sinMetadatos } from "@/lib/cambio-rapido";
+import { CAMPOS_PUNTUACION, puntuacionDe } from "@/lib/puntuacion";
 import { textos } from "@/lib/textos";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { RowAction, Table, Td, Th, Thead, Tr } from "@/components/ui/Table";
@@ -110,7 +111,7 @@ export default function ProveedoresPage() {
   const [menuCategoria, setMenuCategoria] = useState<{ ids: string[]; ancla: HTMLElement | null } | null>(null);
   const barraRef = useRef<HTMLDivElement>(null);
   const guardarProveedor = useCallback(
-    (p: Proveedor, cambios: Partial<ProveedorInput>) => updateProvider(p.id, { ...sinMetadatos(p, ["colaboradores"] as const), ...cambios } as ProveedorInput),
+    (p: Proveedor, cambios: Partial<ProveedorInput>) => updateProvider(p.id, { ...sinMetadatos(p, ["colaboradores", ...CAMPOS_PUNTUACION] as const), ...cambios } as ProveedorInput),
     [updateProvider],
   );
   const alTerminarCambio = useCallback((_: Proveedor[], huboFallos: boolean) => {
@@ -299,8 +300,8 @@ export default function ProveedoresPage() {
     const total = providers.length;
     const inactivos = providers.filter((p) => p.estado === "Bloqueado").length;
     const paisesCount = new Set(providers.map((p) => p.paisId).filter(Boolean)).size;
-    const conScore = providers.filter((p) => typeof p.score === "number");
-    const avg = conScore.length ? conScore.reduce((a, b) => a + (b.score ?? 0), 0) / conScore.length : 0;
+    const notas = providers.map(puntuacionDe).filter((n): n is number => n !== null);
+    const avg = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : 0;
     return { total, inactivos, paisesCount, avg };
   }, [providers]);
 
@@ -392,7 +393,9 @@ export default function ProveedoresPage() {
         setConflicto(input);
         return;
       }
-      pushToast(err instanceof Error ? err.message : "No se pudo guardar el proveedor", "danger");
+      const motivo = err instanceof Error ? err.message : "No se pudo guardar el proveedor";
+      pushToast(motivo, "danger");
+      return motivo;
     }
   }
 
@@ -428,12 +431,12 @@ export default function ProveedoresPage() {
   return (
     <div>
       <div className="mb-1 font-mono text-[11px] uppercase tracking-widest text-text-3">Base de datos</div>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4">
         <div>
           <h1 className={styles.h1}>Gestión de proveedores</h1>
           <p className="mb-5 text-[13px] text-text-2">Cada proveedor con su cobertura, servicios y valoración.</p>
         </div>
-        <TabsShell>
+        <TabsShell className="mb-5">
           <TabButton active={view === "cards"} icon={LayoutGrid} onClick={() => setView("cards")}>
             Tarjetas
           </TabButton>

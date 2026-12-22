@@ -36,7 +36,7 @@ export function ProviderPicker({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar proveedor por nombre o categoría…"
-          className="h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface py-2 pl-10 pr-3 text-[13px] outline-none transition-colors focus:border-teal-mid"
+          className="h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface py-2 !pl-10 pr-3 text-[13px] outline-none transition-colors focus:border-teal-mid"
         />
       </div>
       <div className="mb-1.5 text-xs text-text-2">{selectedIds.size} proveedores seleccionados</div>

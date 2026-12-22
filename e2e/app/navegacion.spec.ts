@@ -14,7 +14,7 @@ test.describe("cada sección carga con sus datos (super admin)", () => {
     test(s.ruta, async ({ page, entrarComo }) => {
       await entrarComo("super_admin", s.ruta);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(s.titulo);
-      await expect(page.getByText(s.ve).first()).toBeVisible();
+      await expect(page.getByText(s.ve).filter({ visible: true }).first()).toBeVisible();
     });
   }
 });

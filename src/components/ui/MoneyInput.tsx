@@ -37,8 +37,8 @@ export function MoneyInput({
       <input
         inputMode="decimal"
         aria-label="Monto"
-        value={mostrarMonto(valor)}
-        onChange={(e) => onChange(limpiarMonto(e.target.value), moneda)}
+        value={mostrarMonto(valor, moneda)}
+        onChange={(e) => onChange(limpiarMonto(e.target.value, moneda), moneda)}
         placeholder={placeholder}
         className="min-w-0 flex-1 bg-transparent px-2.5 py-2 text-[13px] text-text outline-none"
       />

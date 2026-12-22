@@ -84,6 +84,7 @@ export default function UsuariosPage() {
   const [invitaciones, setInvitaciones] = useState<Invitacion[]>([]);
   const [solicitudes, setSolicitudes] = useState<SolicitudEliminacion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(false);
 
   const [search, setSearch] = useState("");
   const [filtRol, setFiltRol] = useState("");
@@ -112,19 +113,23 @@ export default function UsuariosPage() {
       const [usuariosRes, presenciaRes] = await Promise.all([usuariosApi.list(), presenciaApi.directorio()]);
       setUsuarios(usuariosRes);
       setPresencia(presenciaRes);
+      setErrorCarga(false);
     } catch (err) {
+      setErrorCarga(true);
       pushToast(err instanceof Error ? err.message : "No se pudo cargar el equipo", "danger");
     }
     try {
       setSolicitudes(await solicitudesEliminacionApi.list());
     } catch {
       setSolicitudes([]);
+      pushToast("No se pudieron cargar las solicitudes de eliminación", "danger");
     }
     if (esAdmin) {
       try {
         setInvitaciones(await invitacionesApi.list());
       } catch {
         setInvitaciones([]);
+        pushToast("No se pudieron cargar las invitaciones", "danger");
       }
     }
     setLoading(false);
@@ -433,6 +438,9 @@ export default function UsuariosPage() {
 
       {loading ? (
         <div className="py-14 text-center text-[13px] text-text-3">Cargando…</div>
+      ) : errorCarga && usuarios.length === 0 ? (
+        // Antes decía «Todavía no hay nadie en el equipo» aunque lo que falló fue la carga.
+        <EmptyState icon={Users} tone="danger" title="No se pudo cargar el equipo." action={{ label: "Reintentar", onClick: () => void load() }} />
       ) : usuariosVisibles.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -452,7 +460,7 @@ export default function UsuariosPage() {
           >
             <Thead>
               <Th>Usuario</Th>
-              <Th className="text-center">Correo</Th>
+              <Th className="hidden text-center sm:table-cell">Correo</Th>
               <Th className="text-center">Rol</Th>
               <Th className="text-center">Estado de la cuenta</Th>
               <Th className="text-center">Acciones</Th>
@@ -488,11 +496,13 @@ export default function UsuariosPage() {
                             <span className="truncate font-medium">{nombreCompleto || "Sin nombre"}</span>
                             {esYo && <Tag>Tú</Tag>}
                           </div>
+                          {/* En el celular el correo va aquí: su columna quedaba cortada. */}
+                          <div className="break-all text-[11px] text-text-2 sm:hidden">{u.email}</div>
                           <div className="text-[11px] text-text-3">{enLinea ? "Conectado ahora" : "Desconectado"}</div>
                         </div>
                       </div>
                     </Td>
-                    <Td className="text-center text-text-2">{u.email}</Td>
+                    <Td className="hidden text-center text-text-2 sm:table-cell">{u.email}</Td>
                     <Td className="text-center">
                       <Badge bg={rolColor.bg} color={rolColor.c}>
                         {rolLabels[u.rol]}

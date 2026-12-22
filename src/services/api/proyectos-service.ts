@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { FiltrosPaginaProyectos, ImportarResultado, Proyecto, ProyectosPagina, ProyectoInput, ProyectoPrioridad, SeguimientoProyecto, SeguimientoProyectoInput } from "@/types/api";
+import type { CalificacionProveedor, FiltrosPaginaProyectos, ImportarResultado, Proyecto, ProyectosPagina, ProyectoInput, ProyectoPrioridad, SeguimientoProyecto, SeguimientoProyectoInput } from "@/types/api";
 
 /**
  * Conecta contra ProyectosController real (Nexit_Back). DELETE requiere
@@ -30,6 +30,9 @@ export const proyectosApi = {
   prioridad: () => apiClient.get<ProyectoPrioridad[]>("/api/proyectos/prioridad"),
   create: (input: ProyectoInput) => apiClient.post<Proyecto>("/api/proyectos", input),
   update: (id: string, input: ProyectoInput) => apiClient.put<Proyecto>(`/api/proyectos/${id}`, { ...input, id }),
+  /** Estrellas (1 a 5, null para quitarlas) de un proveedor en este proyecto. Solo su Project Manager o un admin. */
+  calificarProveedor: (id: string, proveedorId: string, calificacion: number | null) =>
+    apiClient.put<CalificacionProveedor>(`/api/proyectos/${id}/proveedores/${proveedorId}/calificacion`, { calificacion }),
   remove: (id: string) => apiClient.delete<void>(`/api/proyectos/${id}`),
   agregarSeguimiento: (proyectoId: string, input: SeguimientoProyectoInput) =>
     apiClient.post<SeguimientoProyecto>(`/api/proyectos/${proyectoId}/seguimiento`, input),

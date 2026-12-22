@@ -27,6 +27,7 @@ import styles from "@/styles/drawer.module.css";
 export function Drawer({
   open,
   onClose,
+  etiqueta,
   size = "form",
   wide = false,
   panelRef,
@@ -34,6 +35,8 @@ export function Drawer({
 }: {
   open: boolean;
   onClose: () => void;
+  /** Nombre del panel para lectores de pantalla. */
+  etiqueta?: string;
   size?: "detail" | "form";
   wide?: boolean;
   /** Ref opcional al panel que hace scroll (Alicia 2026-09-07): los
@@ -60,6 +63,7 @@ export function Drawer({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-label={etiqueta}
         className={`flex h-screen ${size === "detail" ? (wide ? styles.panelDetailWide : styles.panelDetail) : styles.panel} flex-col overflow-y-auto border-l border-border bg-surface transition-transform`}
         style={{ transform: open ? "translateX(0)" : "translateX(20px)" }}
         onClick={(e) => e.stopPropagation()}
@@ -319,9 +323,11 @@ export function FormDrawerSection({ number, title, children }: { number: string;
 }
 
 /** Pie fijo con acciones (Cancelar / Guardar…) para los drawers de formulario. */
-export function FormDrawerFooter({ children }: { children: ReactNode }) {
+export function FormDrawerFooter({ error, children }: { error?: string | null; children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 mt-auto flex items-center gap-2.5 border-t border-border bg-surface px-6 py-3.5">
+    <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2.5 border-t border-border bg-surface px-6 py-3.5">
+      {/* El aviso flotante se va a los pocos segundos; aquí el motivo se queda hasta corregirlo. */}
+      {error && <p className="w-full text-[13px] font-medium text-red">No se guardó: {error}</p>}
       {children}
     </div>
   );

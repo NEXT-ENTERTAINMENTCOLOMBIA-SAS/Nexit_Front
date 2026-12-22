@@ -143,6 +143,9 @@ export interface Proveedor extends ProveedorInput {
   id: string;
   createdAt: string;
   updatedAt?: string | null;
+  /** Promedio de las calificaciones que le dieron en los proyectos (un decimal); null si no tiene. Ver lib/puntuacion.ts. */
+  scoreProyectos?: number | null;
+  proyectosCalificados?: number;
   /** "Trabajando con este proveedor" (docs/19/20) -- cada quien se marca a sí mismo. */
   colaboradores: ColaboradorProveedor[];
 }
@@ -214,8 +217,16 @@ export interface ProyectoInput {
   proveedorIds: string[];
 }
 
+export interface CalificacionProveedor {
+  proveedorId: string;
+  calificacion: number | null;
+  calificadoEn?: string | null;
+}
+
 export interface Proyecto extends ProyectoInput {
   id: string;
+  /** Estrellas de cada proveedor en este proyecto (solo los ya calificados). Solo lectura: se cambian con proyectosApi.calificarProveedor. */
+  calificacionesProveedores?: CalificacionProveedor[];
   createdAt: string;
   updatedAt?: string | null;
 }

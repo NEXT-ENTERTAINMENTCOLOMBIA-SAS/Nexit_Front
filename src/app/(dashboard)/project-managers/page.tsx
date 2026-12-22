@@ -20,7 +20,8 @@ type Detalle = "proyectos" | "clientes" | "proveedores" | "personas";
 /** Cuántos proyectos se listan al abrir un Project Manager (el resto se ve en Proyectos). */
 const MAX_PROYECTOS = 40;
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_72px_72px_72px_28px] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_110px_110px_110px_28px]";
+// En el celular el nombre va en su propia línea y las tres cifras debajo (antes no quedaba espacio para el nombre).
+const GRID = "grid grid-cols-[1fr_1fr_1fr_28px] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_110px_110px_110px_28px]";
 
 function Cifra({ n }: { n: number }) {
   return <span className={clsx("text-center text-[15px] font-semibold tabular-nums", n === 0 && "font-normal text-text-3")}>{n}</span>;
@@ -60,7 +61,7 @@ function FilaProjectManager({ pm, sinAsignar = false }: { pm: PanelPmProjectMana
         aria-expanded={abierta}
         className={clsx(GRID, "w-full cursor-pointer px-5 py-3.5 text-left transition-colors hover:bg-bg disabled:cursor-default disabled:hover:bg-transparent")}
       >
-        <span className="flex min-w-0 items-center gap-3">
+        <span className="col-span-4 flex min-w-0 items-center gap-3 sm:col-span-1">
           {sinAsignar ? (
             <span className="flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-[3px] bg-amber-light text-amber">
               <AlertTriangle size={16} strokeWidth={1.8} />
@@ -199,7 +200,7 @@ export default function ProjectManagersPage() {
 
           <section className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface shadow-[0_1px_3px_rgba(12,12,12,.04)]">
             <div className={clsx(GRID, "border-b border-border bg-bg/60 px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-text-3")}>
-              <span>Project Manager</span>
+              <span className="hidden sm:block">Project Manager</span>
               <span className="text-center">Proyectos</span>
               <span className="text-center">Clientes</span>
               <span className="text-center">Proveed.</span>

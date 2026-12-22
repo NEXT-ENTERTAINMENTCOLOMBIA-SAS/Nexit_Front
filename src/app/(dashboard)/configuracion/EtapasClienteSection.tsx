@@ -90,7 +90,7 @@ export function EtapasClienteSection() {
       pushToast("Etapa eliminada", "success");
       setAEliminar(null);
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo eliminar -- puede haber clientes en esa etapa", "danger");
+      pushToast(err instanceof Error ? err.message : "No se pudo eliminar. Puede haber clientes en esa etapa", "danger");
     }
   }
 
@@ -100,12 +100,11 @@ export function EtapasClienteSection() {
     if (!vecino) return;
     setMoviendoId(e.id);
     try {
-      await Promise.all([
-        updateEtapaCliente(e.id, { nombre: e.nombre, orden: vecino.orden, porcentajeProceso: e.porcentajeProceso }),
-        updateEtapaCliente(vecino.id, { nombre: vecino.nombre, orden: e.orden, porcentajeProceso: vecino.porcentajeProceso }),
-      ]);
+      // En este orden, no a la vez -- ver EstadosProyectoSection.
+      await updateEtapaCliente(e.id, { nombre: e.nombre, orden: vecino.orden, porcentajeProceso: e.porcentajeProceso });
+      await updateEtapaCliente(vecino.id, { nombre: vecino.nombre, orden: e.orden, porcentajeProceso: vecino.porcentajeProceso });
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "No se pudo mover -- vuelve a intentar", "danger");
+      pushToast(err instanceof Error ? err.message : "No se pudo mover. Vuelve a intentar", "danger");
     } finally {
       setMoviendoId(null);
     }

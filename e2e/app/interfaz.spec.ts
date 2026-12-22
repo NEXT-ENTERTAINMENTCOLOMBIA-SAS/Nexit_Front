@@ -44,8 +44,10 @@ test.describe("Celular", () => {
     await page.getByRole("button", { name: "Más" }).click();
     const menu = page.getByRole("dialog", { name: "Más" });
     await expect(menu).toBeVisible();
-    await menu.getByRole("link", { name: /Configuración/ }).click();
-    await expect(page).toHaveURL(/\/configuracion$/);
+    // Un miembro no ve las secciones que son solo de administradores.
+    await expect(menu.getByRole("link", { name: /Configuración|Usuarios/ })).toHaveCount(0);
+    await menu.getByRole("link", { name: /Project Managers/ }).click();
+    await expect(page).toHaveURL(/\/project-managers$/);
     await page.getByRole("link", { name: "Proyectos" }).last().click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gestión de proyectos");
   });
