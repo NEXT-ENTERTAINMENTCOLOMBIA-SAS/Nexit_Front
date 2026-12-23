@@ -150,7 +150,9 @@ export function ProviderFormModal({
     // última vez) y es distinto de los datos ya guardados, se restaura en
     // vez del formulario en blanco/original.
     const draft = readFormDraft<FormState>(draftKey);
-    if (draft && JSON.stringify(draft) !== JSON.stringify(base)) {
+    // Hasta el 2026-12-22 el formulario en blanco traía 3 estrellas: un borrador que solo tiene eso está vacío.
+    const vacio = draft && !editing && JSON.stringify({ ...draft, score: null }) === JSON.stringify(emptyForm) && draft.score === 3;
+    if (draft && !vacio && JSON.stringify(draft) !== JSON.stringify(base)) {
        
       setForm(draft);
       pushToast("Recuperamos un borrador sin guardar de este formulario.", "info");

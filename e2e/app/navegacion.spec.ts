@@ -29,3 +29,12 @@ test("el menú lateral lleva a cada sección sin recargar", async ({ page, entra
   }
   expect(api.llamadas.filter((l) => l.ruta === "/api/usuarios/me").length).toBeLessThanOrEqual(2);
 });
+
+test("si el servidor frena la entrada, avisa que está cargando y entra sola", async ({ page, entrarComo }) => {
+  await entrarComo("miembro", "/clientes");
+  let frenadas = 0;
+  await page.route(/\/api\/usuarios\/me$/, (r) => (r.request().method() === "GET" && frenadas++ < 1 ? r.fulfill({ status: 429, body: "" }) : r.fallback()));
+  await page.goto("/clientes");
+  await expect(page.getByText("Cargando Nexit…")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Gestión de clientes" })).toBeVisible({ timeout: 10_000 });
+});

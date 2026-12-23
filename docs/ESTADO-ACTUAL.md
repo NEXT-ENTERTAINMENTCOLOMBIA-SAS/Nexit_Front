@@ -16,7 +16,9 @@
   Un 0 ya no va en color de alerta.
 - Pie de las tarjetas alineado; titulos de formularios en una linea y pestanas deslizables en el celular.
 - "Evento en 7 dias" (back) ya cuenta los eventos de hoy, segun el dia de Colombia.
-- Verificado: Vitest 211/211, Playwright 131/131, `tsc` y `eslint` limpios.
+- Un borrador vacio de antes ya no devuelve las 3 estrellas; si el perfil tarda en cargar sale "Cargando Nexit…" y no una pantalla en blanco.
+- Pendiente en Railway: parece que `RateLimiting__PermitLimit` sigue en 100 (el servidor frena cerca de 100/min); ponerla en 300.
+- Verificado: Vitest 211/211, Playwright 133/133, `tsc` y `eslint` limpios.
 
 ## Estrellas de proveedores por proyecto (2026-12-22)
 

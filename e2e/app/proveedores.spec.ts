@@ -177,4 +177,15 @@ test.describe("Proveedores", () => {
     await panel.getByRole("button", { name: /Guardar/ }).last().click();
     await expect.poll(() => api.datos.proveedores.find((p) => p.id === "prov-sonido")?.score).toBe(null);
   });
+
+  test("un borrador vacío de antes no trae de vuelta las 3 estrellas", async ({ page, entrarComo }) => {
+    await page.addInitScript(() =>
+      window.localStorage.setItem("nexit:draft:proveedor:nuevo", JSON.stringify({ nombre: "", paisId: "", regionId: "", ciudadId: "", categoriaId: "", estado: "Activo", contacto: "", cargoContacto: "", web: "", direccion: "", aforo: "", costoReferencia: "", costoMonto: "", moneda: "COP", score: 3, presupuesto: "", cobertura: "", notas: "", telefonos: [], emails: [], servicioIds: [] })),
+    );
+    await entrarComo("super_admin", "/proveedores");
+    await page.getByRole("button", { name: "Nuevo proveedor" }).last().click();
+    const nuevo = page.getByRole("dialog").filter({ hasText: "Registrar proveedor" }).last();
+    await expect(nuevo.getByRole("button", { name: "3 de 5" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Recuperamos un borrador")).toHaveCount(0);
+  });
 });

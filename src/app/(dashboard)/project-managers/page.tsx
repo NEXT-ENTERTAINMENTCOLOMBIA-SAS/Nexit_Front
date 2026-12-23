@@ -180,7 +180,7 @@ export default function ProjectManagersPage() {
       <h1 className={styles.h1}>{esAdmin ? "Project Managers" : "Mis proyectos"}</h1>
 
       {loading && !panel ? (
-        <SkeletonCards columns={3} />
+        <div className="mt-5"><SkeletonCards columns={3} /></div>
       ) : error && !panel ? (
         <EmptyState icon={UserRound} tone="danger" title="No se pudo cargar el panel de Project Managers." action={{ label: "Reintentar", onClick: cargar }} />
       ) : panel ? (

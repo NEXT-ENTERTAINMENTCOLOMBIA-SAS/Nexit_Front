@@ -19,7 +19,19 @@ import { Button } from "@/components/ui/primitives";
 import { ImportExportBar } from "@/components/ui/ImportExportBar";
 import { MobileNav } from "@/components/ui/MobileNav";
 import { NotificationsBell } from "@/components/ui/NotificationsBell";
+import { Spinner } from "@/components/ui/Spinner";
 import styles from "@/styles/shell.module.css";
+
+/** Si el perfil tarda (red lenta, o el back frenó la solicitud y se repite sola) se avisa, en vez de dejar la
+ *  pantalla en blanco. Sale después de un momento para no parpadear en cada carga normal. */
+function CargandoSesion() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setVisible(true), 1000);
+    return () => clearTimeout(t);
+  }, []);
+  return <div className="flex min-h-screen items-center justify-center text-[13px] text-text-2">{visible && <Spinner label="Cargando Nexit…" />}</div>;
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -176,7 +188,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // "cargando" incluido a propósito: hasta saber si tiene perfil no se pinta el dashboard, para
   // no mostrar medio segundo de interfaz a alguien que en realidad va camino a /registro.
-  if (!hydrated || !user || estadoPerfil === "cargando" || estadoPerfil === "sin-perfil" || estadoPerfil === "inactivo") return null;
+  if (hydrated && user && estadoPerfil === "cargando") return <CargandoSesion />;
+  if (!hydrated || !user || estadoPerfil === "sin-perfil" || estadoPerfil === "inactivo") return null;
 
   function handleGlobalSearch(value: string) {
     setGlobalSearch(value);
