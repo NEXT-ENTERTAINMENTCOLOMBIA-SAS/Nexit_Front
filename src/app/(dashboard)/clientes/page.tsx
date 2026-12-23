@@ -21,6 +21,7 @@ import { MenuRapido } from "@/components/ui/MenuRapido";
 import { BarraSeleccion, BotonBarra, BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
 import { useCambiosRapidos } from "@/hooks/use-cambios-rapidos";
 import { sinMetadatos } from "@/lib/cambio-rapido";
+import { coincide } from "@/lib/buscar";
 import { etiquetaEstadoCliente, textos } from "@/lib/textos";
 import { ConflictoEdicionDialog } from "@/components/ui/ConflictoEdicionDialog";
 import { esConflictoDeEdicion } from "@/lib/concurrency";
@@ -262,20 +263,23 @@ export default function ClientesPage() {
   }, [proyectos, filtPm]);
 
   const filtered = useMemo(() => {
-    const s = search.toLowerCase();
     return clientes.filter((c) => {
-      const matchesSearch =
-        !s ||
-        [c.nombre, c.sector, c.ciudad, c.contacto, ...c.telefonos.map((t) => t.telefono), ...c.emails.map((e) => e.email)].some((v) =>
-          v?.toLowerCase().includes(s),
-        );
+      const matchesSearch = coincide(search, [
+        c.nombre,
+        c.sector,
+        c.ciudad,
+        paises.find((x) => x.id === c.paisId)?.nombre,
+        c.contacto,
+        ...c.telefonos.map((t) => t.telefono),
+        ...c.emails.map((e) => e.email),
+      ]);
       const matchesSector = !filtSector || c.sector === filtSector;
       const matchesEstado = !filtEstado || c.estado === filtEstado;
       const matchesProyecto = !clienteIdsPorProyecto || clienteIdsPorProyecto.has(c.id);
       const matchesPm = !clienteIdsPorPm || clienteIdsPorPm.has(c.id);
       return matchesSearch && matchesSector && matchesEstado && matchesProyecto && matchesPm;
     });
-  }, [clientes, search, filtSector, filtEstado, clienteIdsPorProyecto, clienteIdsPorPm]);
+  }, [clientes, paises, search, filtSector, filtEstado, clienteIdsPorProyecto, clienteIdsPorPm]);
 
   // Vuelve a la página 1 cada vez que cambia el resultado filtrado -- si no, quedarse en la
   // página 3 con un filtro que deja solo 1 resultado mostraría una lista vacía sin explicación.
@@ -289,6 +293,8 @@ export default function ClientesPage() {
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * per, (currentPage - 1) * per + per);
 
+  // Si la carga falló, las tarjetas dicen «—»: un 0 parecía que se habían borrado los datos.
+  const sinDatos = Boolean(error) && clientes.length === 0;
   const stats = useMemo(() => {
     const total = clientes.length;
     const activos = clientes.filter((c) => c.estado === "Activo").length;
@@ -480,15 +486,15 @@ export default function ClientesPage() {
       </div>
 
       <div className={`mb-5 ${styles.kpis}`}>
-        <StatCard n={stats.total} label="Total de clientes" />
+        <StatCard n={sinDatos ? "—" : stats.total} label="Total de clientes" />
         {/* Activos y Prospectos filtran la lista (2026-12-17); otro clic quita el filtro. */}
         <button type="button" onClick={() => setFiltEstado((v) => (v === "Activo" ? "" : "Activo"))} aria-pressed={filtEstado === "Activo"} aria-label={`${textos.clientes.filtrarActivos}: ${stats.activos}`} className={`block cursor-pointer rounded-[var(--radius-lg)] text-left outline-offset-2 ${filtEstado === "Activo" ? "ring-2 ring-text" : ""}`}>
-          <StatCard n={stats.activos} label="Activos" accent="#036B3C" />
+          <StatCard n={sinDatos ? "—" : stats.activos} label="Activos" accent="#036B3C" />
         </button>
         <button type="button" onClick={() => setFiltEstado((v) => (v === "Prospecto" ? "" : "Prospecto"))} aria-pressed={filtEstado === "Prospecto"} aria-label={`${textos.clientes.filtrarProspectos}: ${stats.prospectos}`} className={`block cursor-pointer rounded-[var(--radius-lg)] text-left outline-offset-2 ${filtEstado === "Prospecto" ? "ring-2 ring-text" : ""}`}>
-          <StatCard n={stats.prospectos} label="Prospectos" accent="#7A4E00" />
+          <StatCard n={sinDatos ? "—" : stats.prospectos} label="Prospectos" accent="#7A4E00" />
         </button>
-        <StatCard n={stats.conProyectoActivo} label="Con proyecto activo" />
+        <StatCard n={sinDatos ? "—" : stats.conProyectoActivo} label="Con proyecto activo" />
       </div>
 
       <div className={`mb-4 ${styles.filtersPanel}`}>

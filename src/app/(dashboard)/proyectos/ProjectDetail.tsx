@@ -178,12 +178,12 @@ export function ProjectDetail({
           </Badge>
           {/* Sin fecha de evento no se muestra la etiqueta: antes salía una pastilla vacía con "—". */}
           {project.fechaEvento && (
-            <Badge bg="#F1EFE8" color="#0C0C0C">
+            <Badge bg="var(--gray-light)" color="var(--text)">
               {fechaEventoLabel}
             </Badge>
           )}
           {(project.tipoProyecto || project.prioridad) && (
-            <Badge bg="#F1EFE8" color="#0C0C0C">
+            <Badge bg="var(--gray-light)" color="var(--text)">
               {[project.tipoProyecto, project.prioridad].filter(Boolean).join(" · ")}
             </Badge>
           )}
@@ -274,7 +274,7 @@ export function ProjectDetail({
         </DetailBox>
       </div>
 
-      <DrawerFooter>
+      {(whatsappHref || correoHref) && <DrawerFooter>
         {whatsappHref && (
           <a
             href={whatsappHref}
@@ -295,7 +295,7 @@ export function ProjectDetail({
             Correo
           </a>
         )}
-      </DrawerFooter>
+      </DrawerFooter>}
     </Drawer>
   );
 }

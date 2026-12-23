@@ -40,6 +40,6 @@ describe("StarRatingInput", () => {
     const onChange = vi.fn();
     render(<StarRatingInput value={3} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: "3 de 5" }));
-    expect(onChange).toHaveBeenCalledWith(0);
+    expect(onChange).toHaveBeenCalledWith(null); // el back rechaza un 0
   });
 });

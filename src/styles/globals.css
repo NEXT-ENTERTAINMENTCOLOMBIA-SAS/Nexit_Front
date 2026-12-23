@@ -48,6 +48,17 @@
   --success: #036b3c;
   --success-light: #e4f9ee;
 
+  /* Etiquetas de estado, rol y país (lib/constants.ts): cambian con el tema, como todo lo demás. */
+  --tono-verde: #27500a;
+  --tono-verde-bg: #eaf3de;
+  --tono-ambar: #633806;
+  --tono-ambar-bg: #faeeda;
+  --tono-morado: #26215c;
+  --tono-morado-bg: #eeedfe;
+  --tono-azul: #0c447c;
+  --tono-azul-bg: #e6f1fb;
+  --tono-rojo: #791f1f;
+
   --gray-light: #f1efe8;
   --ink: #0c0c0c; /* negro fijo: fondo de chips/botones "invertidos" que no deben cambiar con el tema */
   --track: #eae8e1; /* fondo de las pestañas segmentadas */
@@ -60,9 +71,8 @@
 
 /* ==========================================================================
    Modo oscuro (2026-10-05). Se activa con data-theme="dark" en <html> (botón en el menú de la
-   cuenta; ver hooks/use-theme.ts). Solo redefine los mismos tokens: nada se rediseña. Los colores
-   de estado (chips de Activo/En curso, etc.) conservan su fondo claro a propósito para seguir
-   legibles. Los pocos colores escritos a mano en componentes sueltos quedan claros: se irán
+   cuenta; ver hooks/use-theme.ts). Solo redefine los mismos tokens: nada se rediseña. Las
+   etiquetas de estado, rol y país tienen su propia versión oscura (--tono-*). Los pocos colores escritos a mano en componentes sueltos quedan claros: se irán
    pasando a tokens a medida que se toquen esas pantallas.
    ========================================================================== */
 :root[data-theme="dark"] {
@@ -85,6 +95,15 @@
   --amber-light: #38290d;
   --success: #4cd08e;
   --success-light: #0f2e20;
+  --tono-verde: #a9d57c;
+  --tono-verde-bg: #22300f;
+  --tono-ambar: #e6b455;
+  --tono-ambar-bg: #38290d;
+  --tono-morado: #b9b3f5;
+  --tono-morado-bg: #28244a;
+  --tono-azul: #8fbdf0;
+  --tono-azul-bg: #16283d;
+  --tono-rojo: #f08a8a;
   --gray-light: #262522;
   --track: #262522;
   --divider: #262522;

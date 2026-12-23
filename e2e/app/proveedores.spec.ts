@@ -146,4 +146,35 @@ test.describe("Proveedores", () => {
     await page.getByRole("button", { name: "Deshacer" }).click();
     await expect.poll(cats).toEqual(["cat-catering", "cat-sonido"]);
   });
+
+  test("buscar un país sin tilde encuentra sus proveedores", async ({ page, entrarComo, api }) => {
+    const mexico = { id: "pais-mx", nombre: "México", codigoIso: "MX" };
+    await page.route(/\/api\/catalogos\/paises$/, (r) => r.fulfill({ json: [{ id: "pais-co", nombre: "Colombia", codigoIso: "CO" }, mexico] }));
+    api.datos.proveedores.find((p) => p.id === "prov-catering")!.paisId = "pais-mx";
+    await entrarComo("miembro", "/proveedores");
+    await page.getByRole("combobox", { name: "Buscar en la vista actual" }).fill("mexico");
+    await expect(page.getByText("Catering La Mesa").first()).toBeVisible();
+    await expect(page.getByText("Sonido Total")).toHaveCount(0);
+  });
+
+  test("si no cargan, las cifras no dicen 0", async ({ page, entrarComo }) => {
+    await page.route(/\/api\/proveedores$/, (r) => r.fulfill({ status: 500, json: { statusCode: 500, message: "Ocurrió un error interno" } }));
+    await entrarComo("miembro", "/proveedores");
+    await expect(page.getByRole("button", { name: "Reintentar" }).first()).toBeVisible();
+    await expect(page.getByText("Total de proveedores").locator("..")).toContainText("—");
+  });
+
+  test("el formulario no inventa una valoración y quitar las estrellas deja guardar", async ({ page, entrarComo, api }) => {
+    await entrarComo("super_admin", "/proveedores");
+    await page.getByRole("button", { name: "Nuevo proveedor" }).last().click();
+    const nuevo = page.getByRole("dialog").filter({ hasText: "Registrar proveedor" }).last();
+    await expect(nuevo.getByRole("button", { name: "3 de 5" })).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Editar Sonido Total" }).click();
+    const panel = page.getByRole("dialog").last();
+    await panel.getByRole("button", { name: "4 de 5" }).click();
+    await panel.getByRole("button", { name: /Guardar/ }).last().click();
+    await expect.poll(() => api.datos.proveedores.find((p) => p.id === "prov-sonido")?.score).toBe(null);
+  });
 });

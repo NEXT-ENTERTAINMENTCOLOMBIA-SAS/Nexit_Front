@@ -22,10 +22,10 @@ const ENTIDAD_LABELS: Record<TipoEntidadEliminable, string> = {
  * estados el clic solo servía para recibir un error del backend.
  */
 const SOLICITUD_ESTADOS: Record<string, { label: string; bg: string; c: string }> = {
-  pendiente_gerente: { label: "Espera al gerente", bg: "#FBF0DC", c: "#7A4E00" },
-  pendiente_admin: { label: "Espera tu decisión", bg: "#E6F1FB", c: "#0C447C" },
-  aprobada: { label: "Aprobada", bg: "#E4F9EE", c: "#036B3C" },
-  rechazada: { label: "Rechazada", bg: "#FCEBEB", c: "#791F1F" },
+  pendiente_gerente: { label: "Espera al gerente", bg: "var(--amber-light)", c: "var(--amber)" },
+  pendiente_admin: { label: "Espera tu decisión", bg: "var(--tono-azul-bg)", c: "var(--tono-azul)" },
+  aprobada: { label: "Aprobada", bg: "var(--success-light)", c: "var(--success)" },
+  rechazada: { label: "Rechazada", bg: "var(--red-light)", c: "var(--tono-rojo)" },
 };
 
 /** Solicitudes de eliminación (clientes, proveedores, proyectos y cuentas): quién pidió qué y qué decisión toca. */

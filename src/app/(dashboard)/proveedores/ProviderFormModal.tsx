@@ -37,7 +37,7 @@ interface FormState {
   costoReferencia: string;
   costoMonto: string;
   moneda: string;
-  score: number;
+  score: number | null;
   presupuesto: string;
   cobertura: string;
   notas: string;
@@ -61,7 +61,7 @@ const emptyForm: FormState = {
   costoReferencia: "",
   costoMonto: "",
   moneda: "COP",
-  score: 3,
+  score: null,
   presupuesto: "",
   cobertura: "",
   notas: "",
@@ -137,7 +137,7 @@ export function ProviderFormModal({
           costoReferencia: editing.costoReferencia ?? "",
           costoMonto: numeroAMonto(editing.costoReferenciaValor),
           moneda: editing.moneda ?? "COP",
-          score: editing.score ?? 3,
+          score: editing.score ?? null,
           presupuesto: editing.presupuesto ?? "",
           cobertura: editing.cobertura ?? "",
           notas: editing.notas ?? "",

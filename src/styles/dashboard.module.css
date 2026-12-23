@@ -29,7 +29,7 @@
 /* Fila de tarjetas KPI -- 4 columnas iguales en escritorio, 2 en móvil. */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -37,14 +37,14 @@
    derecha, porque esa rejilla siempre reserva 4 columnas. */
 .kpis3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
 /* Variante de 5 KPIs (Informe es la única vista con 5 tarjetas). */
 .kpis5 {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -52,7 +52,12 @@
   .kpis,
   .kpis3,
   .kpis5 {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Con 3 o 5 cifras la última ocupa todo el ancho en vez de dejar un hueco al lado. */
+  .kpis3 > :last-child:nth-child(odd),
+  .kpis5 > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

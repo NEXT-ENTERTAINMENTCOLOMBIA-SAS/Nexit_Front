@@ -216,7 +216,8 @@ export function StatCard({
   icon?: LucideIcon;
 }) {
   // Los acentos escritos en hexadecimal se pasan a las variables del tema para que se lean también en modo oscuro.
-  const color = accent ? (ACENTOS[accent.toUpperCase()] ?? accent) : undefined;
+  // En cero, o sin dato, no se pinta: un 0 en rojo parecía una alerta.
+  const color = accent && n !== 0 && n !== "—" ? (ACENTOS[accent.toUpperCase()] ?? accent) : undefined;
   return (
     <div className="relative min-h-[80px] overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3.5 shadow-[0_1px_3px_rgba(12,12,12,.04)] transition-shadow hover:shadow-[0_2px_10px_rgba(12,12,12,.07)]">
       {Icon && (
@@ -374,7 +375,7 @@ export function TabsShell({ children, className }: { children: ReactNode; classN
   // `self-start` en los consumidores que viven dentro de un `flex flex-col` -- por defecto un
   // flex item se estira al ancho del contenedor (align-items: stretch), así que sin eso la
   // franja gris queda ocupando todo el ancho de la página en vez de ajustarse a los botones.
-  return <div className={clsx("inline-flex gap-0.5 rounded-[var(--radius-lg)] bg-track p-[3px]", className)}>{children}</div>;
+  return <div className={clsx("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[var(--radius-lg)] bg-track p-[3px]", className)}>{children}</div>;
 }
 
 export function TabButton({
@@ -393,7 +394,7 @@ export function TabButton({
         // se escribió después aquí -- por eso antes el botón activo nunca se veía blanco (el
         // `bg-transparent` de la base le ganaba a `bg-surface` sin importar `active`). Cada
         // rama trae su propio fondo, nunca los dos a la vez.
-        "inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[var(--radius-md)] border-none px-[13px] text-[13px] font-medium text-text transition-colors",
+        "inline-flex h-[34px] flex-shrink-0 cursor-pointer items-center gap-[7px] rounded-[var(--radius-md)] border-none px-[13px] text-[13px] font-medium text-text transition-colors",
         active ? "bg-surface shadow-[0_1px_2px_rgba(12,12,12,.1)] [[data-theme=dark]_&]:bg-border-strong" : "bg-transparent hover:bg-bg",
       )}
       {...props}

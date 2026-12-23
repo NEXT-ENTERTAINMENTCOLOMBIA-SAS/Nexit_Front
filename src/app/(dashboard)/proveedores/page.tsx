@@ -23,6 +23,7 @@ import { MenuRapido } from "@/components/ui/MenuRapido";
 import { BarraSeleccion, BotonBarra, BotonEstado, CasillaSeleccion } from "@/components/ui/SeleccionRapida";
 import { useCambiosRapidos } from "@/hooks/use-cambios-rapidos";
 import { sinMetadatos } from "@/lib/cambio-rapido";
+import { coincide } from "@/lib/buscar";
 import { CAMPOS_PUNTUACION, puntuacionDe } from "@/lib/puntuacion";
 import { textos } from "@/lib/textos";
 import { SkeletonCards } from "@/components/ui/Skeleton";
@@ -270,11 +271,17 @@ export default function ProveedoresPage() {
   }
 
   const filtered = useMemo(() => {
-    const s = search.toLowerCase();
     return providers.filter((p) => {
-      const matchesSearch =
-        !s ||
-        [p.nombre, p.contacto, ...p.telefonos.map((t) => t.telefono), ...p.emails.map((e) => e.email)].some((v) => v?.toLowerCase().includes(s));
+      const matchesSearch = coincide(search, [
+        p.nombre,
+        categoriasProveedor.find((c) => c.id === p.categoriaId)?.nombre,
+        paises.find((x) => x.id === p.paisId)?.nombre,
+        regionesPorPais[p.paisId ?? ""]?.find((r) => r.id === p.regionId)?.nombre,
+        ciudadesPorRegion[p.regionId ?? ""]?.find((c) => c.id === p.ciudadId)?.nombre,
+        p.contacto,
+        ...p.telefonos.map((t) => t.telefono),
+        ...p.emails.map((e) => e.email),
+      ]);
       const matchesPais = !filtPais || p.paisId === filtPais;
       const matchesRegion = !filtRegion || p.regionId === filtRegion;
       const matchesCiudad = !filtCiudad || p.ciudadId === filtCiudad;
@@ -282,7 +289,7 @@ export default function ProveedoresPage() {
       const matchesEstado = !filtEstado || p.estado === filtEstado;
       return matchesSearch && matchesPais && matchesRegion && matchesCiudad && matchesCat && matchesEstado;
     });
-  }, [providers, search, filtPais, filtRegion, filtCiudad, filtCat, filtEstado]);
+  }, [providers, categoriasProveedor, paises, regionesPorPais, ciudadesPorRegion, search, filtPais, filtRegion, filtCiudad, filtCat, filtEstado]);
 
   // Vuelve a la página 1 cada vez que cambia el resultado filtrado -- si no, quedarse en la
   // página 3 con un filtro que deja solo 1 resultado mostraría una lista vacía sin explicación.
@@ -296,6 +303,8 @@ export default function ProveedoresPage() {
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * per, (currentPage - 1) * per + per);
 
+  // Si la carga falló, las tarjetas dicen «—»: un 0 parecía que se habían borrado los datos.
+  const sinDatos = Boolean(error) && providers.length === 0;
   const stats = useMemo(() => {
     const total = providers.length;
     const inactivos = providers.filter((p) => p.estado === "Bloqueado").length;
@@ -447,23 +456,23 @@ export default function ProveedoresPage() {
       </div>
 
       <div className={`mb-5 ${styles.kpis}`}>
-        <StatCard n={stats.total} label="Total de proveedores" />
+        <StatCard n={sinDatos ? "—" : stats.total} label="Total de proveedores" />
         <button
           type="button"
           onClick={() => setFiltEstado((v) => (v === "Bloqueado" ? "" : "Bloqueado"))}
           title="Ver solo los proveedores inactivos"
-          className="min-h-[80px] cursor-pointer rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3.5 text-left transition-colors hover:border-text"
+          className="flex min-h-[80px] cursor-pointer flex-col rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3.5 text-left transition-colors hover:border-text"
         >
           <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-text-3">Inactivos</div>
-          <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.03em]" style={{ color: "var(--red)" }}>
-            {stats.inactivos}
+          <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.03em]" style={stats.inactivos > 0 && !sinDatos ? { color: "var(--red)" } : undefined}>
+            {sinDatos ? "—" : stats.inactivos}
           </div>
         </button>
-        <StatCard n={stats.paisesCount} label="Países donde trabajamos" />
+        <StatCard n={sinDatos ? "—" : stats.paisesCount} label="Países donde trabajamos" />
         <div className="min-h-[80px] rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3.5">
           <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-text-3">Valoración promedio</div>
           <div className="mt-1.5 flex items-center gap-2">
-            <span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">{stats.avg.toFixed(1)}</span>
+            <span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">{sinDatos ? "—" : stats.avg.toFixed(1)}</span>
             <Stars n={Math.round(stats.avg)} size={14} />
           </div>
         </div>

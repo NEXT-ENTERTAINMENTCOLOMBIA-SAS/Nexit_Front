@@ -28,10 +28,10 @@ export function statusColor(map: Record<string, { bg: string; c: string }>, key:
 export const PROVEEDOR_ESTADOS = ["Activo", "En evaluación", "Pausado", "Bloqueado"] as const;
 
 export const PROVIDER_STATUS_COLORS: Record<string, { bg: string; c: string }> = {
-  Activo: { bg: "#EAF3DE", c: "#27500A" },
-  "En evaluación": { bg: "#FAEEDA", c: "#633806" },
-  Pausado: { bg: "#F1EFE8", c: "#444441" },
-  Bloqueado: { bg: "#FCEBEB", c: "#791F1F" },
+  Activo: { bg: "var(--tono-verde-bg)", c: "var(--tono-verde)" },
+  "En evaluación": { bg: "var(--tono-ambar-bg)", c: "var(--tono-ambar)" },
+  Pausado: { bg: "var(--gray-light)", c: "var(--text-2)" },
+  Bloqueado: { bg: "var(--red-light)", c: "var(--tono-rojo)" },
 };
 
 /** Valores que guarda el back. "Inactivo" se MUESTRA como «Pausado» (2026-12-17): ver
@@ -40,20 +40,20 @@ export const CLIENTE_ESTADOS = ["Activo", "Prospecto", "Inactivo"] as const;
 
 /** Valores literales de CLI_STATUS_COLORS del mockup aprobado (Claude Diseño). */
 export const CLIENT_STATUS_COLORS: Record<string, { bg: string; c: string }> = {
-  Activo: { bg: "#E4F9EE", c: "#036B3C" },
-  Prospecto: { bg: "#FBF0DC", c: "#7A4E00" },
-  Inactivo: { bg: "#F1EFE8", c: "#4A4845" },
+  Activo: { bg: "var(--success-light)", c: "var(--success)" },
+  Prospecto: { bg: "var(--amber-light)", c: "var(--amber)" },
+  Inactivo: { bg: "var(--gray-light)", c: "var(--text-2)" },
 };
 
 export const PROJECT_STATUS_COLORS: Record<string, { bg: string; c: string }> = {
-  "Planeación interna": { bg: "#F1EFE8", c: "#444441" },
-  Planeación: { bg: "#EEEDFE", c: "#26215C" },
-  Confirmado: { bg: "#E6F1FB", c: "#0C447C" },
-  "En curso": { bg: "#EAF3DE", c: "#27500A" },
-  Finalizado: { bg: "#F1EFE8", c: "#444441" },
-  Cancelado: { bg: "#FCEBEB", c: "#791F1F" },
-  "Ejecutado, pendiente facturar": { bg: "#FAEEDA", c: "#633806" },
-  Facturado: { bg: "#EAF3DE", c: "#173404" },
+  "Planeación interna": { bg: "var(--gray-light)", c: "var(--text-2)" },
+  Planeación: { bg: "var(--tono-morado-bg)", c: "var(--tono-morado)" },
+  Confirmado: { bg: "var(--tono-azul-bg)", c: "var(--tono-azul)" },
+  "En curso": { bg: "var(--tono-verde-bg)", c: "var(--tono-verde)" },
+  Finalizado: { bg: "var(--gray-light)", c: "var(--text-2)" },
+  Cancelado: { bg: "var(--red-light)", c: "var(--tono-rojo)" },
+  "Ejecutado, pendiente facturar": { bg: "var(--tono-ambar-bg)", c: "var(--tono-ambar)" },
+  Facturado: { bg: "var(--tono-verde-bg)", c: "var(--tono-verde)" },
 };
 
 /** Área de una entrada de la bitácora de seguimiento de un proyecto (Alicia 2026-09-18: "hazla
@@ -61,10 +61,10 @@ export const PROJECT_STATUS_COLORS: Record<string, { bg: string; c: string }> = 
  * cada etiqueta, igual que ya hace el resto de los badges de estado de esta pantalla). Debe
  * calzar con AREAS_SEGUIMIENTO en ProjectDetail.tsx y `Areas` en ProyectoValidators.cs. */
 export const AREA_SEGUIMIENTO_COLORS: Record<string, { bg: string; c: string }> = {
-  General: { bg: "#F1EFE8", c: "#444441" },
-  Creativo: { bg: "#EEEDFE", c: "#26215C" },
-  Comercial: { bg: "#EAF3DE", c: "#27500A" },
-  Administrativo: { bg: "#E6F1FB", c: "#0C447C" },
+  General: { bg: "var(--gray-light)", c: "var(--text-2)" },
+  Creativo: { bg: "var(--tono-morado-bg)", c: "var(--tono-morado)" },
+  Comercial: { bg: "var(--tono-verde-bg)", c: "var(--tono-verde)" },
+  Administrativo: { bg: "var(--tono-azul-bg)", c: "var(--tono-azul)" },
 };
 
 /**
@@ -107,21 +107,21 @@ export const ROL_DESCRIPCIONES: Record<Rol, string> = {
  * (para distinguir roles de un vistazo al invitar a varias personas con roles distintos en un mismo
  * envío). Super admin se mueve a ámbar porque el morado que tenía antes pasa a ser de director. */
 export const ROL_COLORS: Record<Rol, { bg: string; c: string }> = {
-  super_admin: { bg: "#FAEEDA", c: "#633806" },
-  admin: { bg: "#EAF3DE", c: "#27500A" },
-  manager: { bg: "#EEEDFE", c: "#26215C" },
-  miembro: { bg: "#E6F1FB", c: "#0C447C" },
+  super_admin: { bg: "var(--tono-ambar-bg)", c: "var(--tono-ambar)" },
+  admin: { bg: "var(--tono-verde-bg)", c: "var(--tono-verde)" },
+  manager: { bg: "var(--tono-morado-bg)", c: "var(--tono-morado)" },
+  miembro: { bg: "var(--tono-azul-bg)", c: "var(--tono-azul)" },
 };
 
 /** Estado de la cuenta -- distinto de estar conectado ahora mismo (eso es presencia, HU-12). */
-export const CUENTA_ACTIVA_COLOR = { bg: "#E4F9EE", c: "#036B3C" };
-export const CUENTA_INACTIVA_COLOR = { bg: "#FCEBEB", c: "#791F1F" };
+export const CUENTA_ACTIVA_COLOR = { bg: "var(--success-light)", c: "var(--success)" };
+export const CUENTA_INACTIVA_COLOR = { bg: "var(--red-light)", c: "var(--tono-rojo)" };
 
 /** Country badge colors (2-letter code chip), replacing flag emoji. */
 export const COUNTRY_BADGE_COLORS: Record<string, { bg: string; c: string }> = {
-  CO: { bg: "#FAEEDA", c: "#854F0B" },
-  MX: { bg: "#E6F1FB", c: "#185FA5" },
-  US: { bg: "#EAF3DE", c: "#27500A" },
+  CO: { bg: "var(--tono-ambar-bg)", c: "var(--tono-ambar)" },
+  MX: { bg: "var(--tono-azul-bg)", c: "var(--tono-azul)" },
+  US: { bg: "var(--tono-verde-bg)", c: "var(--tono-verde)" },
   OTHER: { bg: "var(--gray-light)", c: "var(--text-2)" },
 };
 

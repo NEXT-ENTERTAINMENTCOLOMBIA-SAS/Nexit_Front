@@ -100,7 +100,7 @@ export function ProviderCard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-divider pt-3">
         {provider.contacto || !onAgregarContacto ? (
           <span className="min-w-0 flex-1 truncate text-xs text-text-3">{provider.contacto || "Sin contacto"}</span>
         ) : (

@@ -47,6 +47,7 @@ export const textos = {
     kpiProximo: (fecha: string) => `Próximo: ${fecha}`,
     kpiNinguno: "Ninguno esta semana",
     kpiProyectos: (n: number) => (n === 1 ? "1 proyecto" : `${n} proyectos`),
+    kpiSinValor: "Proyectos sin valor registrado",
     kpiVerLista: (que: string) => `Ver en Proyectos: ${que}`,
     paraResolver: "Pendientes",
     paraResolverAyuda: "Muévete con ↑ ↓ y pulsa Enter.",

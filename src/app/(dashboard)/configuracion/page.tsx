@@ -170,7 +170,7 @@ export default function ConfiguracionPage() {
                     >
                       <span
                         className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[var(--radius-md)] transition-colors"
-                        style={isActive ? { background: grupo.color, color: "#fff" } : { background: grupo.light, color: grupo.color }}
+                        style={isActive ? { background: grupo.color, color: "var(--surface)" } : { background: grupo.light, color: grupo.color }}
                       >
                         <s.icon size={14} strokeWidth={1.8} />
                       </span>
@@ -178,7 +178,7 @@ export default function ConfiguracionPage() {
                       {conteo !== undefined && (
                         <span
                           className="flex-shrink-0 rounded-full px-1.5 py-[1px] font-mono text-[10.5px]"
-                          style={isActive ? { background: "rgba(255,255,255,.6)", color: grupo.color } : { background: "var(--gray-light)", color: "var(--text-3)" }}
+                          style={isActive ? { background: "var(--surface)", color: grupo.color } : { background: "var(--gray-light)", color: "var(--text-3)" }}
                         >
                           {conteo}
                         </span>

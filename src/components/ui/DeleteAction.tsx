@@ -120,7 +120,7 @@ function ConfirmDeleteDialog({
             type="button"
             disabled={loading}
             onClick={handleConfirmClick}
-            className="h-11 flex-1 cursor-pointer rounded-[var(--radius-md)] bg-red text-sm font-medium text-white transition-colors hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 flex-1 cursor-pointer rounded-[var(--radius-md)] bg-red text-sm font-medium text-surface transition-colors hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Enviando…" : esAdmin ? "Eliminar" : "Enviar solicitud"}
           </button>

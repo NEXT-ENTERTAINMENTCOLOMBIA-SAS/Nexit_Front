@@ -132,7 +132,7 @@ export function ClienteDetail({
           <Badge bg={sc.bg} color={sc.c}>
             {etiquetaEstadoCliente(cliente.estado)}
           </Badge>
-          <Badge bg="#F1EFE8" color="#0C0C0C">
+          <Badge bg="var(--gray-light)" color="var(--text)">
             {proyectosDelCliente.length} proyecto{proyectosDelCliente.length === 1 ? "" : "s"}
           </Badge>
         </div>

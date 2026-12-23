@@ -61,4 +61,17 @@ test.describe("Celular", () => {
       expect(ancho, `${ruta} se sale de la pantalla`).toBeLessThanOrEqual(376);
     }
   });
+
+  test("modo oscuro: las etiquetas de estado, rol y país también se oscurecen", async ({ page, entrarComo }) => {
+    await page.addInitScript(() => window.localStorage.setItem("nexit:tema", "dark"));
+    await entrarComo("super_admin", "/usuarios");
+    const claridad = (texto: string) =>
+      page.getByText(texto, { exact: true }).filter({ visible: true }).last().evaluate((el) => {
+        const [r, g, b] = getComputedStyle(el.closest("[style*=background]") ?? el).backgroundColor.match(/\d+/g)!.map(Number);
+        return Math.max(r, g, b);
+      });
+    await expect.poll(() => claridad("Activa")).toBeLessThan(120);
+    await page.goto("/proveedores");
+    await expect.poll(() => claridad("CO")).toBeLessThan(120);
+  });
 });

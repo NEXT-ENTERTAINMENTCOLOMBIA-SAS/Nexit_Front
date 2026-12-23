@@ -176,7 +176,7 @@ export default function InicioPage() {
   const nombre = user?.displayName.split(" ")[0] ?? "";
   const facturado = estadoFacturado(estadosProyecto);
   const pmFiltro = alcance === "mios" && user ? `&pm=${user.id}` : "";
-  const porCobrarTexto = Object.entries(ind.porCobrar).map(([m, v]) => formatMoney(v, m)).join(" · ") || "—";
+  const porCobrarTexto = Object.entries(ind.porCobrar).map(([m, v]) => formatMoney(v, m)).join(" · ");
   const cargando = proyectos === null && !error;
 
   return (
@@ -234,9 +234,9 @@ export default function InicioPage() {
             />
             <Kpi
               etiqueta={t.kpiFacturadoSinPago}
-              valor={cargando ? "—" : porCobrarTexto}
+              valor={cargando ? "—" : porCobrarTexto || ind.facturadoSinPago.length}
               enCero={ind.facturadoSinPago.length === 0}
-              detalle={t.kpiProyectos(ind.facturadoSinPago.length)}
+              detalle={porCobrarTexto || ind.facturadoSinPago.length === 0 ? t.kpiProyectos(ind.facturadoSinPago.length) : t.kpiSinValor}
               color="var(--amber)"
               href={facturado ? `/proyectos?estado=${facturado.id}&vista=table${pmFiltro}` : "/proyectos?vista=table"}
             />

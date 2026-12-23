@@ -25,11 +25,11 @@ const RUTA_POR_ENTIDAD: Record<string, string> = {
  * panel de notificaciones frente a una lista de textos.
  */
 const ESTILO_POR_TIPO: Record<string, { icon: typeof Bell; bg: string; c: string }> = {
-  solicitud_eliminacion_creada: { icon: ShieldQuestion, bg: "#FBF0DC", c: "#7A4E00" },
-  solicitud_eliminacion_endosada: { icon: ShieldQuestion, bg: "#E6F1FB", c: "#0C447C" },
-  solicitud_eliminacion_decidida: { icon: ShieldQuestion, bg: "#F1EFE8", c: "#444441" },
-  invitacion_aceptada: { icon: UserPlus, bg: "#E4F9EE", c: "#036B3C" },
-  invitacion_rechazada: { icon: UserX, bg: "#FCEBEB", c: "#791F1F" },
+  solicitud_eliminacion_creada: { icon: ShieldQuestion, bg: "var(--amber-light)", c: "var(--amber)" },
+  solicitud_eliminacion_endosada: { icon: ShieldQuestion, bg: "var(--tono-azul-bg)", c: "var(--tono-azul)" },
+  solicitud_eliminacion_decidida: { icon: ShieldQuestion, bg: "var(--gray-light)", c: "var(--text-2)" },
+  invitacion_aceptada: { icon: UserPlus, bg: "var(--success-light)", c: "var(--success)" },
+  invitacion_rechazada: { icon: UserX, bg: "var(--red-light)", c: "var(--tono-rojo)" },
 };
 const ESTILO_POR_DEFECTO = { icon: Bell, bg: "var(--gray-light)", c: "var(--text-2)" };
 
@@ -189,7 +189,7 @@ export function NotificationsBell() {
       >
         <Bell size={17} strokeWidth={1.8} />
         {noLeidas.length > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red px-1 text-[10px] font-semibold leading-none text-white">
+          <span className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red px-1 text-[10px] font-semibold leading-none text-surface">
             {noLeidas.length > 9 ? "9+" : noLeidas.length}
           </span>
         )}

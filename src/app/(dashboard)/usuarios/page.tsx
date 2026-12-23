@@ -265,6 +265,8 @@ export default function UsuariosPage() {
     });
   }, [solicitudes, ahora]);
 
+  // Si la carga falló, las tarjetas dicen «—»: un 0 parecía que se habían borrado los datos.
+  const sinDatos = errorCarga && usuarios.length === 0;
   const stats = useMemo(
     () => ({
       total: usuarios.length,
@@ -417,8 +419,8 @@ export default function UsuariosPage() {
       </p>
 
       <div className={`mb-4 ${styles.kpis3}`}>
-        <StatCard n={stats.total} label="Todos los usuarios" />
-        <StatCard n={stats.conectados} label="Conectados ahora" accent="#036B3C" />
+        <StatCard n={sinDatos ? "—" : stats.total} label="Todos los usuarios" />
+        <StatCard n={sinDatos ? "—" : stats.conectados} label="Conectados ahora" accent="#036B3C" />
         <StatCard n={stats.pendientes} label="Invitaciones pendientes" accent={stats.pendientes > 0 ? "#7A4E00" : undefined} />
       </div>
 

@@ -237,4 +237,16 @@ test.describe("Proyectos", () => {
     await expect(detalle.getByRole("img", { name: "4 de 5" })).toBeVisible();
     await expect(detalle.getByRole("group", { name: /en este proyecto/ })).toHaveCount(0);
   });
+
+  test("el tablero avisa y deja reintentar si no cargaron los estados", async ({ page, entrarComo }) => {
+    let falla = true;
+    await page.route(/\/api\/catalogos\/estados-proyecto$/, (r) => (falla ? r.fulfill({ status: 500, json: { statusCode: 500, message: "Ocurrió un error interno" } }) : r.fallback()));
+    await entrarComo("miembro", "/proyectos");
+    await page.getByRole("button", { name: "Tablero" }).click();
+    const reintentar = page.getByRole("button", { name: "Reintentar" }).first();
+    await expect(reintentar).toBeVisible();
+    falla = false;
+    await reintentar.click();
+    await expect(page.getByRole("list", { name: "Tablero de proyectos por estado" }).getByRole("heading", { name: "Planeación interna" })).toBeVisible();
+  });
 });

@@ -154,4 +154,26 @@ describe("apiClient -- respuestas sin mensaje (por ejemplo el 403 vacío de las 
       message: expect.stringContaining(texto),
     });
   });
+
+  it("una lectura frenada (429) se repite sola; lo que guarda no", async () => {
+    vi.useFakeTimers();
+    try {
+      const responder = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+        .mockResolvedValue(new Response(JSON.stringify([1]), { status: 200 }));
+      vi.stubGlobal("fetch", responder);
+      const lectura = apiClient.get("/api/clientes");
+      await vi.advanceTimersByTimeAsync(2_000);
+      await expect(lectura).resolves.toEqual([1]);
+      expect(responder).toHaveBeenCalledTimes(2);
+
+      const guardar = vi.fn().mockResolvedValue(new Response(null, { status: 429 }));
+      vi.stubGlobal("fetch", guardar);
+      await expect(apiClient.post("/api/clientes", {})).rejects.toMatchObject({ statusCode: 429 });
+      expect(guardar).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

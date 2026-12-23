@@ -17,6 +17,7 @@ const TAMANOS = [
 ];
 
 const SECCIONES = [
+  { ruta: "/inicio", titulo: /^Buen/ },
   { ruta: "/clientes", titulo: "Gestión de clientes", crear: "Nuevo cliente", formulario: "Datos del nuevo cliente" },
   { ruta: "/proveedores", titulo: "Gestión de proveedores", crear: "Nuevo proveedor", formulario: "Registrar proveedor" },
   { ruta: "/proyectos", titulo: "Gestión de proyectos", crear: "Nuevo proyecto", formulario: "Datos del nuevo proyecto" },
@@ -33,10 +34,13 @@ for (const t of TAMANOS) {
   test.describe(`Pantalla: ${t.nombre} (${t.width}×${t.height})`, () => {
     test.use({ viewport: { width: t.width, height: t.height }, hasTouch: t.movil });
 
-    test("cada sección cabe a lo ancho y muestra el menú que corresponde", async ({ page, entrarComo }) => {
-      await entrarComo("super_admin", SECCIONES[0].ruta);
+    test("cada sección cabe a lo ancho y muestra el menú que corresponde", async ({ page, entrarComo, api }) => {
+      // Nombres largos, como los reales: con nombres cortos Inicio cabía y en producción se desbordaba.
+      for (const p of api.datos.proyectos) Object.assign(p, { nombre: `${p.nombre} CONGRESO COLOMBIANO DE ANESTESIOLOGIA Y REANIMACION`, proveedorIds: [], gerenteId: null });
+      await page.addInitScript(() => window.localStorage.setItem("nexit:inicio-alcance", "equipo"));
+      await entrarComo("super_admin", "/clientes");
       for (const s of SECCIONES) {
-        if (s.ruta !== SECCIONES[0].ruta) await page.goto(s.ruta);
+        await page.goto(s.ruta);
         await expect(page.getByRole("heading", { level: 1, name: s.titulo })).toBeVisible();
         // Deja que terminen de cargar las listas antes de medir.
         await page.waitForLoadState("networkidle");
@@ -55,9 +59,9 @@ for (const t of TAMANOS) {
     });
 
     test("los formularios para crear caben en la pantalla y se pueden cerrar", async ({ page, entrarComo }) => {
-      await entrarComo("super_admin", SECCIONES[0].ruta);
+      await entrarComo("super_admin", "/clientes");
       for (const s of SECCIONES.filter((x) => x.crear)) {
-        if (s.ruta !== SECCIONES[0].ruta) await page.goto(s.ruta);
+        await page.goto(s.ruta);
         await page.getByRole("button", { name: s.crear! }).last().click();
         const panel = page.getByRole("dialog").filter({ hasText: s.formulario! }).last();
         await expect(panel).toBeVisible();

@@ -5,12 +5,33 @@
 > pendiente, se borra de aqui. Para como encaja el front con el resto del sistema, ver
 > `CONTEXTO-PROYECTO.md`.
 
+## Errores visibles corregidos (2026-12-22, noche)
+
+- Inicio se salia de la pantalla en el celular con nombres de proyecto largos (cifras con `minmax(0, 1fr)`). La prueba de
+  pantallas ya incluye Inicio y nombres largos.
+- Modo oscuro: las etiquetas de estado, rol y pais usan `--tono-*` (globals.css) y se oscurecen; en Configuracion se leen el
+  icono y el conteo activos.
+- Formulario de proveedor: ya no pone 3 estrellas por defecto, y quitarlas manda `null` (antes 0, que el back rechaza).
+- Project Managers: la cifra cuenta a los que salen en la lista. "Facturado sin pago" dice cuantos son si no tienen valor.
+  Un 0 ya no va en color de alerta.
+- Pie de las tarjetas alineado; titulos de formularios en una linea y pestanas deslizables en el celular.
+- "Evento en 7 dias" (back) ya cuenta los eventos de hoy, segun el dia de Colombia.
+- Verificado: Vitest 211/211, Playwright 131/131, `tsc` y `eslint` limpios.
+
 ## Estrellas de proveedores por proyecto (2026-12-22)
 
 - Detalle del proyecto > Proveedores asignados: el Project Manager del proyecto o un admin califica con estrellas; el resto
   solo las ve. En Proveedores se muestra el promedio y en cuantos proyectos (`src/lib/puntuacion.ts`). Las estrellas a mano
   solo se editan mientras el proveedor no tenga calificaciones en proyectos.
 - El back nuevo ya esta publicado (su script SQL 37 ya se corrio en produccion el 2026-12-22).
+
+## Auditoria de la pagina oficial (2026-12-22)
+
+- Recorrido de solo lectura con la sesion de Alicia en produccion: las 7 secciones, fichas, buscador, tablero, formularios, Configuracion.
+- Al recargar varias veces en un minuto se pasaba el limite de solicitudes: cifras en 0 y tablero sin columnas. Ahora el limite del back es
+  300/min, las lecturas frenadas se repiten solas (`api-client.ts`), las cifras dicen "—" si no cargan y el tablero deja reintentar.
+- El buscador de Clientes y Proveedores ignora tildes y tambien busca por pais, y en Proveedores por ubicacion y categoria (`src/lib/buscar.ts`).
+- Inicio > Todo el equipo muestra unos 970 pendientes: casi todos son proyectos importados sin Project Manager ni proveedor. Decide Alicia.
 
 ## Recorrido como usuario real (2026-12-22)
 
@@ -125,7 +146,7 @@ dependencias con vulnerabilidades altas y criticas). Arreglado:
   `actions/setup-node@v6`.
 - Pruebas nuevas: mensajes de error sin cuerpo (401/403/404/429), pila de Escape, aviso de cuenta desactivada y
   correo de otro dominio en el login. Total: Vitest 99/99, Playwright 15/15, lint, tsc y build OK en local.
-- Ojo: el back limita a 100 solicitudes por minuto por usuario. Recargar paginas completas muy seguido (F5 en
+- Ojo: el back limita a 300 solicitudes (antes 100) por minuto por usuario. Recargar paginas completas muy seguido (F5 en
   cada seccion) puede dar 429; navegando normal dentro de la app no pasa.
 
 Pruebas de toda la app, boton por boton (2026-12-15, madrugada): 73 pruebas end-to-end que corren en el pipeline.

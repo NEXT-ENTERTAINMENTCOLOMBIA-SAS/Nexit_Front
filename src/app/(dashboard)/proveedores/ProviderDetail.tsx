@@ -168,18 +168,18 @@ export function ProviderDetail({
             {provider.estado}
           </Badge>
           {puntuacion !== null && (
-            <Badge bg="#F1EFE8" color="#0C0C0C" className="flex items-center gap-1">
+            <Badge bg="var(--gray-light)" color="var(--text)" className="flex items-center gap-1">
               <Stars n={puntuacion} size={11} /> {puntuacion}/5
               {puntuacionCalculada(provider) && ` · ${textos.proveedores.enProyectos(provider.proyectosCalificados ?? 0)}`}
             </Badge>
           )}
           {provider.cobertura && (
-            <Badge bg="#F1EFE8" color="#0C0C0C">
+            <Badge bg="var(--gray-light)" color="var(--text)">
               Cobertura: {provider.cobertura}
             </Badge>
           )}
           {provider.presupuesto && (
-            <Badge bg="#F1EFE8" color="#0C0C0C">
+            <Badge bg="var(--gray-light)" color="var(--text)">
               Presupuesto: {provider.presupuesto}
             </Badge>
           )}

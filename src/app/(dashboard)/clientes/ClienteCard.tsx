@@ -68,7 +68,7 @@ export function ClienteCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-divider pt-3">
         {onCambiarEstado ? (
           <BotonEstado etiqueta={etiquetaEstadoCliente(cliente.estado)} color={sc} onAbrir={onCambiarEstado} />
         ) : (

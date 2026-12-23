@@ -76,6 +76,9 @@ function mensajePorEstado(status: number): string {
   return "Ocurrió un error inesperado. Intenta de nuevo.";
 }
 
+/** Esperas (ms) antes de repetir una lectura que el back frenó con 429. */
+const ESPERAS_429 = [2_000, 8_000, 20_000];
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const {
     data: { session },
@@ -90,6 +93,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    // El back limita las solicitudes por minuto. Una lectura frenada se repite sola con espera: antes
+    // quedaban listas vacías (el tablero sin columnas) hasta recargar. Lo que guarda nunca se repite.
+    for (const espera of init.method === "GET" ? ESPERAS_429 : []) {
+      if (response.status !== 429) break;
+      await new Promise((r) => setTimeout(r, espera));
+      response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    }
   } catch {
     // El backend no respondió (no está corriendo, CORS bloqueó la petición, sin red, etc.)
     throw new ApiError(0, "No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");

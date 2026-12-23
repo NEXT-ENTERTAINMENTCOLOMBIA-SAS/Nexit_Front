@@ -261,11 +261,12 @@ export function FormDrawerHeader({
             <button
               type="button"
               title="Rellena este formulario desde un archivo CSV"
+              aria-label="Importar datos"
               onClick={() => inputRef.current?.click()}
               className="inline-flex h-9 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-[var(--radius-md)] border border-border bg-transparent px-3 text-[13px] font-medium text-text transition-colors hover:border-text hover:bg-bg"
             >
               <Upload size={14} strokeWidth={1.8} />
-              Importar datos
+              <span className="max-[640px]:hidden">Importar datos</span>
             </button>
             <input ref={inputRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
           </>

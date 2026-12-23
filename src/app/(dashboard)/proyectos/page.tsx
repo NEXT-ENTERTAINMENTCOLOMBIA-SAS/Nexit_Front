@@ -39,7 +39,7 @@ export default function ProyectosPage() {
   const { addProject, updateProject, removeProject } = useProjectsStore();
   const { items: providers, fetchAll: fetchProviders, recargarProvider } = useProvidersStore();
   const { items: clientes, fetchAll: fetchClientes } = useClientesStore();
-  const { estadosProyecto, fetchBase } = useCatalogosStore();
+  const { estadosProyecto, fetchBase, error: errorCatalogos } = useCatalogosStore();
   const tiposProyecto = useOpciones("tipo-proyecto");
   const pushToast = useUiStore((s) => s.pushToast);
   const authUser = useAuthStore((s) => s.user);
@@ -435,6 +435,9 @@ export default function ProyectosPage() {
                 onCambiar={cambiar}
               />
             </div>
+          )}
+          {vista === "board" && estadosOrdenados.length === 0 && errorCatalogos && (
+            <EmptyState icon={AlertTriangle} title={errorCatalogos} tone="danger" action={{ label: "Reintentar", onClick: () => void fetchBase() }} />
           )}
           {vista === "board" && (
             <ProyectosKanban proyectos={rows} estados={estadosOrdenados} clienteNombre={clienteNombre} pmNombre={pmNombre} onOpen={(p) => setDetailId(p.id)} onMover={mover} />

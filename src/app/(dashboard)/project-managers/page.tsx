@@ -187,7 +187,7 @@ export default function ProjectManagersPage() {
         <div className="mt-5 flex flex-col gap-5">
           <div className={styles.kpis}>
             {esAdmin ? (
-              <StatCard n={panel.resumen.projectManagersConProyectos} label="Project Managers" icon={UserRound} accent="#0C0C0C" />
+              <StatCard n={pms.length} label="Project Managers" icon={UserRound} accent="#0C0C0C" />
             ) : (
               <StatCard n={panel.resumen.totalProyectos} label="Mis proyectos" icon={Folders} accent="#0C0C0C" />
             )}
